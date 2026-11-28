@@ -31,8 +31,8 @@ import com.nirvana.community.global.response.PageResponse;
 
 import lombok.RequiredArgsConstructor;
 
-// 댓글 API의 순서를 조립한다. 작성은 트랜잭션 밖에서 작성자 이름을 구한 뒤 CommentWriter에 넘긴다.
-// 목록·수정·삭제는 외부 호출이 없어 메서드에 바로 트랜잭션을 건다.
+// 댓글 API의 순서를 조립한다. 작성·삭제는 트랜잭션을 CommentWriter 안에서만 연다.
+// 작성자 이름 조회처럼 DB 밖의 일은 그 트랜잭션 밖에서 한다. 목록·수정은 DB만 쓰므로 메서드에 바로 트랜잭션을 건다.
 @Service
 @RequiredArgsConstructor
 public class CommentService {
@@ -78,10 +78,10 @@ public class CommentService {
 		return UpdateCommentResponse.from(comment);
 	}
 
-	// 댓글 조회 → 삭제 표시. 이미 삭제된 댓글이어도 같은 결과로 끝난다. 글·게시판 상태는 보지 않는다. (COM-CMT-05, COM-BRD-04)
-	@Transactional
+	// (트랜잭션) 댓글 조회 → 삭제 표시. 이미 삭제된 댓글이어도 같은 결과로 끝난다. 글·게시판 상태는 보지 않는다.
+	// (COM-CMT-05, COM-BRD-04)
 	public void delete(Requester requester, UUID commentUuid) {
-		getComment(commentUuid).delete(requester);
+		commentWriter.delete(requester, commentUuid);
 	}
 
 	private Comment getComment(UUID commentUuid) {

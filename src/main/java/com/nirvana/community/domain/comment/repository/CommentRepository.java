@@ -8,16 +8,25 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.nirvana.community.domain.comment.entity.Comment;
 
+import jakarta.persistence.LockModeType;
+
 public interface CommentRepository extends JpaRepository<Comment, Long> {
 
-	// 단건 조회: 답글 작성의 부모 댓글, 댓글 수정·삭제에서 쓴다. 삭제·숨김과 관계없이 읽고, 할 수 있는지는 Comment가 판단한다.
-	// (COM-CMT-02, COM-CMT-04, COM-CMT-05)
+	// 단건 조회: 답글 작성의 부모 댓글, 댓글 수정에서 쓴다. 삭제·숨김과 관계없이 읽고, 할 수 있는지는 Comment가 판단한다.
+	// (COM-CMT-02, COM-CMT-04)
 	Optional<Comment> findByUuid(UUID uuid);
+
+	// 단건 조회: 댓글 삭제에서 댓글을 배타 잠금(MySQL FOR UPDATE)을 걸고 읽는다.
+	// 같은 댓글 삭제가 동시에 와도 한 요청씩 삭제 여부를 확인하고 바꿔, 댓글 수가 두 번 내려가지 않게 한다. (COM-CMT-05, COM-NFR-03)
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select c from Comment c where c.uuid = :uuid")
+	Optional<Comment> findWithLockByUuid(@Param("uuid") UUID uuid);
 
 	// 다건 조회: 댓글 목록 한 페이지의 원댓글(깊이 0)을 읽는다. 정렬은 부르는 쪽이 Pageable로 넘긴다. (COM-CMT-03, COM-CMT-09)
 	// 삭제·숨김 원댓글은 삭제·숨김되지 않은 답글(깊이 1 또는 2)이 하나라도 있을 때만 읽는다. 없으면 목록에서 빠진다. (COM-CMT-06)

@@ -124,12 +124,16 @@ public class Comment extends BaseTimeEntity {
 	}
 
 	// 행을 지우지 않고 삭제 표시만 한다. 작성자 본인 또는 ADMIN만 삭제한다(COM-BRD-04).
-	// 이미 삭제된 댓글은 그대로 두어 같은 결과로 끝난다. (COM-CMT-05)
-	public void delete(Requester requester) {
+	// 이미 삭제된 댓글은 그대로 두고 false를 준다. 댓글 수는 true일 때만 내린다. (COM-CMT-05)
+	public boolean delete(Requester requester) {
 		if (!isWrittenBy(requester) && !isAdmin(requester)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
 		}
+		if (deleted) {
+			return false;
+		}
 		this.deleted = true;
+		return true;
 	}
 
 	// 목록에서 빼거나 자리만 남기는 댓글인지(삭제 또는 숨김). 답글이 있으면 자리만 남고 없으면 목록에서 빠진다. (COM-CMT-06)
