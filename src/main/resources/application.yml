@@ -21,9 +21,12 @@ spring:
         default-page-size: 20
         max-page-size: 100
     # 조회수 중복 방지용 Redis. 연결·응답을 기다리는 시간을 짧게 둬서 Redis가 늦거나 꺼져도 글 상세가 오래 멈추지 않게 한다.
+    # Redis는 StringRedisTemplate으로만 쓰므로 Spring Data Redis 저장소(repository) 탐색은 끈다.
     redis:
       connect-timeout: 500ms
       timeout: 500ms
+      repositories:
+        enabled: false
 
 # MongoDB는 집계 수 읽기용이라 꺼져도 서비스는 동작한다. 전체 health 판정(/actuator/health)에서 뺀다.
 # Redis도 조회수 중복 방지용이라 꺼지면 조회수만 안 오르고 서비스는 동작한다. 같이 뺀다.
