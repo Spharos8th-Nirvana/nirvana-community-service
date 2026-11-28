@@ -208,6 +208,12 @@ public class Post extends BaseTimeEntity {
 		return status == PostStatus.PUBLISHED && !hidden && !deleted;
 	}
 
+	// 조회수를 셀 글인지. 누구나 본문을 볼 수 있는 글(공개 상태이고 숨김·삭제되지 않은 글)만 센다.
+	// 작성자 본인이 보는 임시저장·예약 글, 작성자·ADMIN이 보는 숨김 글은 세지 않는다. 작성자 본인의 공개 글 조회는 센다. (COM-LIK-10)
+	public boolean isViewCountable() {
+		return status == PostStatus.PUBLISHED && !hidden && !deleted;
+	}
+
 	private boolean isAdmin(@Nullable Requester requester) {
 		return requester != null && requester.accountType() == AccountType.ADMIN;
 	}

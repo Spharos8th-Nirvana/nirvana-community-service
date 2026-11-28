@@ -27,6 +27,7 @@ import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.entity.PostStatus;
 import com.nirvana.community.domain.post.stats.dto.PostCounts;
 import com.nirvana.community.domain.post.stats.service.PostStatsReader;
+import com.nirvana.community.domain.post.stats.service.PostViewCounter;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.author.AuthorNameProvider;
 import com.nirvana.community.global.response.PageResponse;
@@ -44,6 +45,7 @@ public class PostService {
 	private final PostQueryService postQueryService;
 	private final BoardReader boardReader;
 	private final PostStatsReader postStatsReader;
+	private final PostViewCounter postViewCounter;
 
 	// 본문 정제 → 작성자 이름 조회 → (트랜잭션) 확인과 저장. 임시저장도 같은 순서다. (COM-PST-01, COM-PST-04, COM-PST-05)
 	// 작성자 이름은 나중에 Member·Temple 원격 호출로 바뀐다. 그동안 DB 커넥션을 붙잡지 않도록 트랜잭션 전에 구한다.
@@ -107,13 +109,19 @@ public class PostService {
 				counts.getOrDefault(post.postUuid(), PostCounts.ZERO))));
 	}
 
-	// 단건 조회: 게시글 상세. (트랜잭션) 글·게시판·권한·카테고리 → 본문을 볼 수 있는지 → 집계 수 → 응답. (COM-PST-23, COM-PST-24)
+	// 단건 조회: 게시글 상세. (트랜잭션) 글·게시판·권한·카테고리 → 본문을 볼 수 있는지 → 조회수 세기 → 집계 수 → 응답.
+	// (COM-PST-23, COM-PST-24, COM-LIK-10, COM-LIK-11)
 	// 숨김·삭제로 볼 수 없는 글은 집계 수도 가리므로 MongoDB를 읽지 않는다.
-	// 집계 수는 트랜잭션이 끝난 뒤 읽는다. MongoDB가 늦거나 꺼져도 DB 커넥션을 붙잡지 않는다. 조회수는 올리지 않는다.
-	public PostDetailResponse getPost(UUID postUuid, @Nullable Requester requester) {
+	// 조회수와 집계 수는 읽기 트랜잭션이 끝난 뒤 따로 처리한다. Redis·MongoDB가 늦거나 꺼져도 DB 커넥션을 붙잡지 않는다.
+	// 조회수는 MySQL postsCount에 모이고 화면의 조회수(MongoDB)는 배치가 반영하므로, 이번 응답의 viewCount는 바로 바뀌지 않는다.
+	public PostDetailResponse getPost(UUID postUuid, @Nullable Requester requester, String clientIp) {
 		PostDetailRow row = postQueryService.getVisiblePost(postUuid, requester);
-		if (!row.post().isContentViewableBy(requester)) {
+		Post post = row.post();
+		if (!post.isContentViewableBy(requester)) {
 			return PostDetailResponse.unviewable(postUuid);
+		}
+		if (post.isViewCountable()) {
+			postViewCounter.countView(post.getId(), postUuid, requester, clientIp);
 		}
 		PostCounts counts = postStatsReader.getCounts(postUuid);
 		return PostDetailResponse.of(row, counts, requester);
