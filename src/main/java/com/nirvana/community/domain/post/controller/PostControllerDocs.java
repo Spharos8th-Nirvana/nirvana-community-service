@@ -23,6 +23,7 @@ import com.nirvana.community.global.response.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 
 // 게시글 API의 Swagger 문서. 컨트롤러에는 요청 처리만 남기려고 문서 어노테이션을 여기에 둔다.
 // 경로·요청 매핑(@GetMapping, @PathVariable 등)은 PostController에 있다.
@@ -64,10 +65,13 @@ public interface PostControllerDocs {
 	@Operation(
 		summary = "게시글 상세 조회",
 		description = "로그인 없이 호출할 수 있다. 임시저장·예약 글은 작성자 본인만 보고 그 외에는 404다. "
-			+ "숨김·삭제 글은 200에 viewable=false이고 나머지 값은 null이다. (COM-PST-23, COM-PST-24)")
+			+ "숨김·삭제 글은 200에 viewable=false이고 나머지 값은 null이다. "
+			+ "공개 글을 열면 조회수를 모으고, 같은 사람(회원 UUID, 비회원 IP)이 15분 안에 다시 열면 세지 않는다. "
+			+ "(COM-PST-23, COM-PST-24, COM-LIK-10, COM-LIK-11)")
 	ApiResponse<PostDetailResponse> get(
 		UUID postUuid,
-		@Parameter(hidden = true) @Nullable Requester requester);
+		@Parameter(hidden = true) @Nullable Requester requester,
+		@Parameter(hidden = true) HttpServletRequest request);
 
 	@Operation(
 		summary = "게시글 수정",

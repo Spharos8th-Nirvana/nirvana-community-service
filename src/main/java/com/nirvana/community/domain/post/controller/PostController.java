@@ -26,11 +26,13 @@ import com.nirvana.community.domain.post.dto.UpdatePostRequest;
 import com.nirvana.community.domain.post.dto.UpdatePostResponse;
 import com.nirvana.community.domain.post.entity.PostStatus;
 import com.nirvana.community.domain.post.service.PostService;
+import com.nirvana.community.global.auth.ClientIp;
 import com.nirvana.community.global.auth.CurrentRequester;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.PageResponse;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -76,8 +78,9 @@ public class PostController implements PostControllerDocs {
 	@GetMapping("/api/v1/posts/{postUuid}")
 	public ApiResponse<PostDetailResponse> get(
 		@PathVariable UUID postUuid,
-		@CurrentRequester(required = false) @Nullable Requester requester) {
-		return ApiResponse.success(postService.getPost(postUuid, requester));
+		@CurrentRequester(required = false) @Nullable Requester requester,
+		HttpServletRequest request) {
+		return ApiResponse.success(postService.getPost(postUuid, requester, ClientIp.of(request)));
 	}
 
 	@Override
