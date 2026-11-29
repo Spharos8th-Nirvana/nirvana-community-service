@@ -55,6 +55,16 @@ public class PostStatsWriter {
 		changeCount(postUuid, COMMENT_COUNT, -1);
 	}
 
+	// 보정 배치가 쓴다. 덮어쓰지 않고 더해서, 보정 사이에 도착한 +1, -1을 지우지 않는다. (COM-LIK-05)
+	public boolean addLikeCount(UUID postUuid, long difference) {
+		return changeCount(postUuid, LIKE_COUNT, difference).isPresent();
+	}
+
+	// 보정 배치가 쓴다. 더하는 이유는 addLikeCount와 같다. (COM-PST-21)
+	public boolean addCommentCount(UUID postUuid, long difference) {
+		return changeCount(postUuid, COMMENT_COUNT, difference).isPresent();
+	}
+
 	// field 수에 delta를 더하고 바뀐 뒤의 문서를 준다. 문서가 없으면 나머지 수는 0으로 해서 만든다(upsert).
 	// 올리기와 내리기 모두 조건 없이 더한다. "0보다 클 때만 내린다" 같은 조건을 두면 +1보다 -1이 먼저 도착했을 때
 	// -1이 버려져 수가 1 남는다. 조건 없이 더하면 도착 순서가 바뀌어도 합이 같다. 그 사이 저장값이 잠깐 음수일 수 있다.

@@ -1,6 +1,9 @@
 package com.nirvana.community.domain.post.service;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -123,6 +126,12 @@ public class PostQueryService {
 		return postRepository.findById(postId)
 			.map(Post::getUuid)
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+	}
+
+	// 다건 조회: 글 id 여러 개의 UUID를 한 번에 읽는다. 보정 배치에서 쓴다. 글 상태는 보지 않는다.
+	public Map<Long, UUID> findPostUuidsByIds(Collection<Long> postIds) {
+		return postRepository.findAllById(postIds).stream()
+			.collect(Collectors.toMap(Post::getId, Post::getUuid));
 	}
 
 	private @Nullable BoardCategory findCategoryOf(Post post) {
