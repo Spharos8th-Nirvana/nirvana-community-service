@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 
 // 글마다 모아 둔 조회수(원장). 글 하나에 행 하나다(postId UNIQUE). (COM-LIK-10)
 // 행은 PostCountRepository.increaseViewCount가 처음 조회될 때 만들고, 수는 DB에서 바로 더한다(읽고 +1 해서 저장하지 않는다).
-// 모인 값을 MongoDB(postStats)에 반영하고 리셋하는 배치는 별도 이슈다. 화면의 조회수는 MongoDB에서 읽는다.
+// 모인 값은 PostViewCountSyncService가 주기적으로 MongoDB(postStats)에 더하고 더한 만큼 뺀다. 화면의 조회수는 MongoDB에서 읽는다.
 // updatedAt은 DB가 채운다(DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP).
 @Getter
 @Entity

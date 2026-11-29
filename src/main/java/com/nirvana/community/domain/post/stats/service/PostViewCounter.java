@@ -15,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 // 글 조회수를 센다. 같은 사람이 같은 글을 15분 안에 다시 열면 세지 않는다. (COM-LIK-10, COM-LIK-11)
 // Redis 접근은 이 클래스에만 둔다. "이 사람이 이 글을 봤다" 키를 만료시간과 함께 없을 때만 넣고(SET NX EX),
 // 넣는 데 성공했을 때만 MySQL postsCount에 1을 더한다.
+// 여기서 더한 값은 화면에 바로 보이지 않는다. 화면은 MongoDB를 읽고, 배치(PostViewCountSyncScheduler)가 5분마다
+// MySQL에 모인 값을 MongoDB로 옮긴다. Redis에는 조회수를 두지 않고 "봤다"는 표시만 둔다.
 // 조회수는 부가 기능이라 Redis나 MySQL이 실패해도 글 상세는 정상 응답해야 한다. 그래서 오류는 경고 로그만 남긴다.
 // Redis가 꺼져 있으면 중복을 가릴 수 없으므로 조회수를 올리지 않는다.
 @Slf4j
