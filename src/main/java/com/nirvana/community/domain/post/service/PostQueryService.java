@@ -109,6 +109,14 @@ public class PostQueryService {
 		return post;
 	}
 
+	// 단건 조회: 댓글 삭제 뒤 댓글 수를 내릴 때 댓글의 글 id로 글 UUID를 읽는다. 집계 문서의 _id가 글 UUID라서다.
+	// comment 도메인은 PostRepository 대신 이 메서드를 쓴다. 글 상태는 보지 않는다. (COM-CMT-05)
+	public UUID getPostUuid(Long postId) {
+		return postRepository.findById(postId)
+			.map(Post::getUuid)
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+	}
+
 	private @Nullable BoardCategory findCategoryOf(Post post) {
 		if (post.getCategoryId() == null) {
 			return null;

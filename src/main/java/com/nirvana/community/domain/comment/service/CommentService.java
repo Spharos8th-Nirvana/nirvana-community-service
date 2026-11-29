@@ -23,6 +23,7 @@ import com.nirvana.community.domain.comment.entity.Comment;
 import com.nirvana.community.domain.comment.repository.CommentRepository;
 import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.service.PostQueryService;
+import com.nirvana.community.domain.post.stats.service.PostStatsWriter;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.author.AuthorNameProvider;
 import com.nirvana.community.global.exception.BusinessException;
@@ -31,8 +32,10 @@ import com.nirvana.community.global.response.PageResponse;
 
 import lombok.RequiredArgsConstructor;
 
-// 댓글 API의 순서를 조립한다. 작성은 트랜잭션 밖에서 작성자 이름을 구한 뒤 CommentWriter에 넘긴다.
-// 목록·수정·삭제는 외부 호출이 없어 메서드에 바로 트랜잭션을 건다.
+// 댓글 API의 순서를 조립한다. 작성·삭제는 트랜잭션을 CommentWriter 안에서만 연다.
+// 작성자 이름 조회, MongoDB 댓글 수 반영처럼 DB 밖의 일은 그 트랜잭션 밖에서 한다. 댓글 수는 MySQL 커밋 뒤에 바꿔
+// 커밋되지 않은 댓글이 수에 들어가지 않고, MongoDB가 늦거나 꺼져도 DB 커넥션을 붙잡지 않는다.
+// 목록·수정은 DB만 쓰므로 메서드에 바로 트랜잭션을 건다.
 @Service
 @RequiredArgsConstructor
 public class CommentService {
@@ -44,13 +47,16 @@ public class CommentService {
 	private final CommentWriter commentWriter;
 	private final PostQueryService postQueryService;
 	private final CommentRepository commentRepository;
+	private final PostStatsWriter postStatsWriter;
 
-	// 작성자 이름 조회 → (트랜잭션) 확인과 저장. (COM-CMT-01, COM-CMT-02, COM-INT-01)
+	// 작성자 이름 조회 → (트랜잭션) 확인과 저장 → 댓글 수 +1. (COM-CMT-01, COM-CMT-02, COM-INT-01)
+	// 댓글 수 반영이 실패해도 댓글은 이미 저장됐으므로 성공으로 끝난다(PostStatsWriter가 경고 로그를 남긴다).
 	// 작성자 이름은 나중에 Member·Temple 원격 호출로 바뀐다. 그동안 DB 커넥션을 붙잡지 않도록 트랜잭션 전에 구한다.
 	public CreateCommentResponse create(Requester requester, UUID postUuid, CreateCommentRequest request) {
 		String authorName = authorNameProvider.getAuthorName(requester);
 		Comment comment = commentWriter.create(postUuid, requester, authorName, request.content(),
 			request.parentCommentUuid());
+		postStatsWriter.increaseCommentCount(postUuid);
 		return CreateCommentResponse.from(comment);
 	}
 
@@ -78,10 +84,12 @@ public class CommentService {
 		return UpdateCommentResponse.from(comment);
 	}
 
-	// 댓글 조회 → 삭제 표시. 이미 삭제된 댓글이어도 같은 결과로 끝난다. 글·게시판 상태는 보지 않는다. (COM-CMT-05, COM-BRD-04)
-	@Transactional
+	// (트랜잭션) 댓글 조회 → 삭제 표시 → 상태가 실제로 바뀌었을 때만 댓글 수 -1.
+	// 이미 삭제된 댓글이면 수를 바꾸지 않고 같은 결과로 끝난다. 글·게시판 상태는 보지 않는다. (COM-CMT-05, COM-BRD-04)
+	// 댓글 수 반영이 실패해도 삭제는 성공으로 끝난다(PostStatsWriter가 경고 로그를 남긴다).
 	public void delete(Requester requester, UUID commentUuid) {
-		getComment(commentUuid).delete(requester);
+		commentWriter.delete(requester, commentUuid)
+			.ifPresent(postStatsWriter::decreaseCommentCount);
 	}
 
 	private Comment getComment(UUID commentUuid) {

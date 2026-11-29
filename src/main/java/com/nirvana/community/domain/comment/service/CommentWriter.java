@@ -1,5 +1,6 @@
 package com.nirvana.community.domain.comment.service;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -19,8 +20,8 @@ import com.nirvana.community.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
-// 댓글 작성 중 DB 트랜잭션이 필요한 부분(확인과 저장)만 맡는다. CommentService가 작성자 이름을 구한 뒤 부른다.
-// CommentService 안의 메서드로 두면 같은 클래스 안 호출이라 @Transactional이 걸리지 않아(self-invocation) 클래스를 나눴다.
+// 댓글 작성·삭제 중 DB 트랜잭션이 필요한 부분만 맡는다. CommentService가 이 트랜잭션이 끝난 뒤 작성자 이름 조회,
+// MongoDB 댓글 수 반영처럼 DB 밖의 일을 한다. CommentService 안의 메서드로 두면 같은 클래스 안 호출이라 @Transactional이 걸리지 않아(self-invocation) 클래스를 나눴다.
 @Component
 @RequiredArgsConstructor
 public class CommentWriter {
@@ -46,6 +47,18 @@ public class CommentWriter {
 			? Comment.create(post.getId(), author, authorName, content)
 			: getParent(parentCommentUuid).reply(post.getId(), author, authorName, content);
 		return commentRepository.save(comment);
+	}
+
+	// 댓글을 잠그고 읽기 → 작성자·ADMIN 확인 → 삭제 표시. 이미 삭제된 댓글이면 바뀐 것 없이 같은 결과로 끝난다.
+	// 상태가 실제로 바뀌었으면 댓글 수를 내릴 글의 UUID를 주고, 바뀐 것이 없으면 빈 값을 준다. (COM-CMT-05, COM-BRD-04)
+	@Transactional
+	public Optional<UUID> delete(Requester requester, UUID commentUuid) {
+		Comment comment = commentRepository.findWithLockByUuid(commentUuid)
+			.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+		if (!comment.delete(requester)) {
+			return Optional.empty();
+		}
+		return Optional.of(postQueryService.getPostUuid(comment.getPostId()));
 	}
 
 	// 없는 부모 댓글은 다른 글의 댓글과 같이 INVALID_PARENT_COMMENT(400)로 거절한다. 본문으로 받은 값이 잘못된 것이라서다.
