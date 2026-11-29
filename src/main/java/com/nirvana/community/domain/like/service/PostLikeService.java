@@ -1,13 +1,19 @@
 package com.nirvana.community.domain.like.service;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import com.nirvana.community.domain.like.dto.PostLikeCountRow;
 import com.nirvana.community.domain.like.dto.PostLikeResponse;
 import com.nirvana.community.domain.like.repository.PostLikeRepository;
 import com.nirvana.community.domain.post.entity.Post;
@@ -50,6 +56,17 @@ public class PostLikeService {
 			? orCountFromLedger(postStatsWriter.decreaseLikeCount(postUuid), post.getId())
 			: postLikeRepository.countByPostIdAndLikedTrue(post.getId());
 		return new PostLikeResponse(likeCount, false);
+	}
+
+	// 다건 조회: since 뒤에 좋아요가 바뀐 글의 id. 보정 배치가 대상 글을 고를 때 쓴다.
+	public List<Long> listPostIdsChangedSince(LocalDateTime since) {
+		return postLikeRepository.findPostIdsChangedSince(since);
+	}
+
+	// 다건 조회: 글 여러 개의 켜진 좋아요 수를 한 번에 센다. 좋아요가 없는 글은 결과에 없다. (COM-LIK-05)
+	public Map<Long, Long> countLikesByPostIds(Collection<Long> postIds) {
+		return postLikeRepository.countLikedByPostIds(postIds).stream()
+			.collect(Collectors.toMap(PostLikeCountRow::postId, PostLikeCountRow::likeCount));
 	}
 
 	// 같은 회원의 요청이 동시에 처음 누르면 한쪽만 행을 넣고 다른 쪽은 UNIQUE 위반이 난다.

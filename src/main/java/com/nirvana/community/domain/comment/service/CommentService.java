@@ -1,6 +1,8 @@
 package com.nirvana.community.domain.comment.service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.nirvana.community.domain.comment.dto.CommentResponse;
 import com.nirvana.community.domain.comment.dto.CreateCommentRequest;
 import com.nirvana.community.domain.comment.dto.CreateCommentResponse;
+import com.nirvana.community.domain.comment.dto.PostCommentCountRow;
 import com.nirvana.community.domain.comment.dto.UpdateCommentRequest;
 import com.nirvana.community.domain.comment.dto.UpdateCommentResponse;
 import com.nirvana.community.domain.comment.entity.Comment;
@@ -90,6 +93,17 @@ public class CommentService {
 	public void delete(Requester requester, UUID commentUuid) {
 		commentWriter.delete(requester, commentUuid)
 			.ifPresent(postStatsWriter::decreaseCommentCount);
+	}
+
+	// 다건 조회: since 뒤에 댓글이 바뀐 글의 id. 보정 배치가 대상 글을 고를 때 쓴다.
+	public List<Long> listPostIdsChangedSince(LocalDateTime since) {
+		return commentRepository.findPostIdsChangedSince(since);
+	}
+
+	// 다건 조회: 글 여러 개의 삭제되지 않은 댓글 수(답글 포함)를 한 번에 센다. 숨김 여부는 보지 않는다. (COM-PST-21)
+	public Map<Long, Long> countCommentsByPostIds(Collection<Long> postIds) {
+		return commentRepository.countNotDeletedByPostIds(postIds).stream()
+			.collect(Collectors.toMap(PostCommentCountRow::postId, PostCommentCountRow::commentCount));
 	}
 
 	private Comment getComment(UUID commentUuid) {
