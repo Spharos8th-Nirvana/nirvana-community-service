@@ -12,6 +12,7 @@ import com.nirvana.community.domain.post.dto.CreatePostResponse;
 import com.nirvana.community.domain.post.dto.MyPostSummaryResponse;
 import com.nirvana.community.domain.post.dto.PostDetailResponse;
 import com.nirvana.community.domain.post.dto.PostSearchRequest;
+import com.nirvana.community.domain.post.dto.PostSort;
 import com.nirvana.community.domain.post.dto.PostSummaryResponse;
 import com.nirvana.community.domain.post.dto.UpdatePostRequest;
 import com.nirvana.community.domain.post.dto.UpdatePostResponse;
@@ -43,7 +44,8 @@ public interface PostControllerDocs {
 
 	@Operation(
 		summary = "게시글 목록 조회",
-		description = "게시판의 공개 글을 최신순으로 조회한다. 로그인 없이 호출할 수 있다. 정렬은 고정이라 sort 값은 무시한다. "
+		description = "게시판의 공개 글을 조회한다. 로그인 없이 호출할 수 있다. "
+			+ "정렬은 sortBy로 고르며 LATEST(최신순, 기본)와 LIKES(좋아요순, 같으면 최신순)만 받는다. sort 값은 무시한다. "
 			+ "keyword(50자까지)를 주면 제목에 그 글자가 들어 있는 글만 주고, 앞뒤 공백은 자르며 공백뿐이면 전체 목록이다. "
 			+ "(COM-PST-20, COM-PST-21)")
 	ApiResponse<PageResponse<PostSummaryResponse>> list(
@@ -51,6 +53,7 @@ public interface PostControllerDocs {
 		@Parameter(hidden = true) @Nullable Requester requester,
 		@Nullable UUID categoryUuid,
 		@ParameterObject PostSearchRequest search,
+		@Parameter(description = "정렬 기준. LATEST(최신순, 기본) 또는 LIKES(좋아요순)") PostSort sortBy,
 		@ParameterObject Pageable pageable);
 
 	@Operation(

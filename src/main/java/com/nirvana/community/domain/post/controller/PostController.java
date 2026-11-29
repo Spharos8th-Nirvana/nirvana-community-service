@@ -21,6 +21,7 @@ import com.nirvana.community.domain.post.dto.CreatePostResponse;
 import com.nirvana.community.domain.post.dto.MyPostSummaryResponse;
 import com.nirvana.community.domain.post.dto.PostDetailResponse;
 import com.nirvana.community.domain.post.dto.PostSearchRequest;
+import com.nirvana.community.domain.post.dto.PostSort;
 import com.nirvana.community.domain.post.dto.PostSummaryResponse;
 import com.nirvana.community.domain.post.dto.UpdatePostRequest;
 import com.nirvana.community.domain.post.dto.UpdatePostResponse;
@@ -60,9 +61,10 @@ public class PostController implements PostControllerDocs {
 		@CurrentRequester(required = false) @Nullable Requester requester,
 		@RequestParam(required = false) @Nullable UUID categoryUuid,
 		@Valid @ModelAttribute PostSearchRequest search,
+		@RequestParam(defaultValue = "LATEST") PostSort sortBy,
 		Pageable pageable) {
 		return ApiResponse.success(
-			postService.listPosts(boardCode, requester, categoryUuid, search.keywordOrNull(), pageable));
+			postService.listPosts(boardCode, requester, categoryUuid, search.keywordOrNull(), sortBy, pageable));
 	}
 
 	@Override

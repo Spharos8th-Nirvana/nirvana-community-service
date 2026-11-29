@@ -16,6 +16,7 @@ import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.board.entity.BoardCategory;
 import com.nirvana.community.domain.post.dto.MyPostSummaryRow;
 import com.nirvana.community.domain.post.dto.PostDetailRow;
+import com.nirvana.community.domain.post.dto.PostSort;
 import com.nirvana.community.domain.post.dto.PostSummaryRow;
 import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.entity.PostStatus;
@@ -33,7 +34,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class PostQueryService {
 
-	// 공개 시각 최신순, 같으면 나중에 쓴 글(id 큰 것) 먼저. 클라이언트의 sort는 받지 않는다. (COM-PST-14, COM-PST-20)
+	// 공개 시각 최신순, 같으면 나중에 쓴 글(id 큰 것) 먼저. Pageable의 sort 값은 쓰지 않는다. (COM-PST-14, COM-PST-20)
 	private static final Sort LATEST_FIRST = Sort.by(Sort.Order.desc("scheduledAt"), Sort.Order.desc("id"));
 
 	// 최근에 쓴 글 먼저, 같으면 id 큰 것 먼저. 임시저장 글은 공개 시각이 없어 작성 시각으로 정렬한다. (COM-PST-25)
@@ -49,14 +50,21 @@ public class PostQueryService {
 	// 다건 조회: 게시판 글 목록 한 페이지를 읽는다. 게시판 확인 → 열람 권한 확인 → 카테고리 확인 → 조회.
 	// 공개 상태이고 숨김·삭제되지 않은 글만 준다. REVIEW 게시판도 막지 않는다. (COM-PST-20, COM-BRD-01, 4.5)
 	// keyword를 주면 제목에 그 글자가 들어 있는 글만 준다. null이면 거르지 않는다. (이슈 #47)
+	// sort가 LIKES면 좋아요순, 그 밖에는 최신순이다. (이슈 #54)
 	public Page<PostSummaryRow> listVisiblePosts(String boardCode, @Nullable Requester requester,
-		@Nullable UUID categoryUuid, @Nullable String keyword, Pageable pageable) {
+		@Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort, Pageable pageable) {
 		BoardType boardType = boardReader.getActiveBoardType(boardCode);
 		boardPermissionChecker.validateReadable(boardType.getId(), requester);
 		Long categoryId = resolveCategoryFilter(boardType, categoryUuid);
+		String keywordPattern = toContainsPattern(keyword);
+		if (sort == PostSort.LIKES) {
+			// 정렬은 쿼리에 고정돼 있어 page, size만 넘긴다.
+			PageRequest pageOnly = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+			return postRepository.findVisibleSummariesOrderByLikes(boardType.getId(), categoryId, keywordPattern,
+				pageOnly);
+		}
 		PageRequest latestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), LATEST_FIRST);
-		return postRepository.findVisibleSummaries(boardType.getId(), categoryId, toContainsPattern(keyword),
-			latestFirst);
+		return postRepository.findVisibleSummaries(boardType.getId(), categoryId, keywordPattern, latestFirst);
 	}
 
 	// 다건 조회: 내가 쓴 글 목록 한 페이지를 읽는다. 임시저장·예약·공개·숨김 글을 모두 주고 삭제한 글만 뺀다. (COM-PST-25, 4.5)

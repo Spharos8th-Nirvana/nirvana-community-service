@@ -40,6 +40,31 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 		@Param("categoryId") @Nullable Long categoryId, @Param("keywordPattern") @Nullable String keywordPattern,
 		Pageable pageable);
 
+	// 다건 조회: 게시판 글 목록을 좋아요순으로 읽을 때 쓴다. 거르는 조건은 findVisibleSummaries와 같다. (이슈 #54)
+	// 좋아요 수는 MySQL postLikes에서 켜진(liked = true) 행만 센다. 필터·검색·페이지와 한 쿼리로 정렬하려고 MongoDB 수를 쓰지 않는다.
+	// 수가 같으면 최신순(공개 시각, id)이다. 정렬이 쿼리에 고정돼 있어 Pageable에는 page, size만 담아 넘긴다.
+	// 글마다 좋아요를 세서 정렬하므로 게시판 글이 많아지면 느려진다. 그때는 posts에 좋아요 수 컬럼을 두는 방안을 본다.
+	@Query("""
+		select new com.nirvana.community.domain.post.dto.PostSummaryRow(
+			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.scheduledAt)
+		from Post p
+		where p.typeId = :typeId
+			and p.status = com.nirvana.community.domain.post.entity.PostStatus.PUBLISHED
+			and p.hidden = false
+			and p.deleted = false
+			and (:categoryId is null or p.categoryId = :categoryId)
+			and (:keywordPattern is null or p.title like :keywordPattern escape '!')
+		order by (
+			select count(l)
+			from PostLike l
+			where l.postId = p.id
+				and l.liked = true
+		) desc, p.scheduledAt desc, p.id desc
+		""")
+	Page<PostSummaryRow> findVisibleSummariesOrderByLikes(@Param("typeId") Long typeId,
+		@Param("categoryId") @Nullable Long categoryId, @Param("keywordPattern") @Nullable String keywordPattern,
+		Pageable pageable);
+
 	// 다건 조회: 내가 쓴 글 목록에서 쓴다. 작성자(UUID와 종류)가 같은 글을 상태와 관계없이 읽고, 삭제한 글만 뺀다.
 	// 숨김 글도 읽는다(작성자는 자기 숨김 글을 본다). status가 null이면 상태로 거르지 않는다. (COM-PST-25, 4.5)
 	// 정렬은 부르는 쪽이 Pageable로 넘긴다. 본문은 읽지 않는다. (COM-PST-26)
