@@ -45,6 +45,11 @@ public class PostStatsWriter {
 		return toLikeCount(changeCount(postUuid, LIKE_COUNT, -1));
 	}
 
+	// 조회수 반영 배치가 쓴다. 실패하면 false라 부르는 쪽이 MySQL 값을 줄이지 않는다. (COM-LIK-10)
+	public boolean increaseViewCount(UUID postUuid, long amount) {
+		return changeCount(postUuid, VIEW_COUNT, amount).isPresent();
+	}
+
 	// 댓글 수를 1 올린다. 댓글·답글 작성이 커밋된 뒤 부른다. 실패해도 경고 로그만 남긴다. (COM-CMT-01, COM-CMT-02)
 	public void increaseCommentCount(UUID postUuid) {
 		changeCount(postUuid, COMMENT_COUNT, 1);
