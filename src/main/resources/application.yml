@@ -52,7 +52,9 @@ spring:
     activate:
       on-profile: local
   datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:13307}/nirvana_community?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    # 시각은 UTC로 저장한다. forceConnectionTimeZoneToSession: DB가 직접 채우는 시각(DEFAULT CURRENT_TIMESTAMP)도 UTC가 되게
+    # 이 접속의 시간대를 UTC로 맞춘다. 로컬 MySQL 컨테이너의 기본 시간대는 KST다.
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:13307}/nirvana_community?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
     username: ${DB_USERNAME:community}
     password: ${DB_PASSWORD:community}
   # 게시글 집계 수(조회수·좋아요 수·댓글 수)를 읽는 MongoDB. 로컬 컨테이너는 인증 없이 띄운다.
