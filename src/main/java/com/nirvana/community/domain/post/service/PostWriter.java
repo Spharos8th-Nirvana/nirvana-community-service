@@ -17,6 +17,7 @@ import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.entity.PostImages;
 import com.nirvana.community.domain.post.entity.PostMedia;
 import com.nirvana.community.domain.post.entity.PostStatus;
+import com.nirvana.community.domain.post.pin.service.PostPinRemover;
 import com.nirvana.community.domain.post.repository.PostMediaRepository;
 import com.nirvana.community.domain.post.repository.PostRepository;
 import com.nirvana.community.global.auth.Requester;
@@ -41,6 +42,7 @@ public class PostWriter {
 	private final BoardReader boardReader;
 	private final BoardPermissionChecker boardPermissionChecker;
 	private final OutboxEventRecorder outboxEventRecorder;
+	private final PostPinRemover postPinRemover;
 
 	// 게시판 잠금·확인 → 작성 권한 확인 → 이미지 허용 확인 → 카테고리 잠금·확인 → 글 생성(임시저장 또는 공개) → 저장
 	// → 이미지 연결. images는 미디어 확인을 통과한 것이어야 한다. (COM-PST-01, COM-PST-05, COM-PST-30)
@@ -107,15 +109,16 @@ public class PostWriter {
 		return post;
 	}
 
-	// 글 잠금·조회(없는 글·남의 임시저장·예약 글은 404, ADMIN도 같다) → 삭제 표시 → 붙어 있던 이미지 전체로 MediaDetached 기록.
+	// 글 잠금·조회(없는 글·남의 임시저장·예약 글은 404, ADMIN도 같다) → 삭제 표시 → 붙어 있던 이미지 전체로 MediaDetached 기록 → 고정 해제.
 	// 이미 삭제된 글이면 같은 결과로 끝나고 다시 기록하지 않는다. 수정과 겹쳐 이미지를 빠뜨리지 않게 잠근다.
-	// 게시판 운영 여부·작성 권한은 보지 않는다. 삭제는 작성자 본인과 ADMIN이면 할 수 있다. (COM-PST-09, COM-PST-15, 4.5, MED-INT-02)
+	// 게시판 운영 여부·작성 권한은 보지 않는다. 삭제는 작성자 본인과 ADMIN이면 할 수 있다. (COM-PST-09, COM-PST-15, COM-PST-43, 4.5, MED-INT-02)
 	@Transactional
 	public void delete(UUID postUuid, Requester requester) {
 		Post post = getVisiblePostWithWriteLock(postUuid, requester);
 		if (post.delete(requester)) {
 			recordImagesDetached(post, postMediaRepository.findMediaUuidsByPostId(post.getId()), requester);
 		}
+		postPinRemover.removeByPostId(post.getId());
 	}
 
 	// 요청자에게 글이 있는 것으로 보이지 않으면 없는 글로 본다. (4.5)
