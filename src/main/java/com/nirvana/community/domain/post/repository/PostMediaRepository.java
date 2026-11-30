@@ -18,6 +18,10 @@ public interface PostMediaRepository extends JpaRepository<PostMedia, PostMediaI
 	@Query("select m.mediaUuid from PostMedia m where m.postId = :postId")
 	List<UUID> findMediaUuidsByPostId(@Param("postId") Long postId);
 
+	// 다건 조회: 글 수정 전(트랜잭션 밖) 이미 연결된 미디어 UUID를 글 UUID로 읽는다. 새 이미지만 미디어에 확인하려고 쓴다. (MED-GET-05)
+	@Query("select m.mediaUuid from PostMedia m join Post p on p.id = m.postId where p.uuid = :postUuid")
+	List<UUID> findMediaUuidsByPostUuid(@Param("postUuid") UUID postUuid);
+
 	// 본문에서 빠진 이미지의 연결을 한 번에 지운다. (COM-PST-31)
 	@Modifying
 	@Query("delete from PostMedia m where m.postId = :postId and m.mediaUuid in :mediaUuids")

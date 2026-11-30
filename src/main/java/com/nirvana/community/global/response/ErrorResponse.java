@@ -4,7 +4,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-// traceId는 구할 수 없으면 null로라도 항상 내보내고, details는 입력 오류일 때만 내보낸다. (COM-NFR-09)
+// traceId는 구할 수 없으면 null로라도 항상 내보내고, details는 항목별 사유가 있을 때만 내보낸다. (COM-NFR-09)
 public record ErrorResponse(
 	String code,
 	String message,

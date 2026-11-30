@@ -38,7 +38,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException exception) {
 		ErrorCode errorCode = exception.getErrorCode();
 		log.warn("Business exception occurred: code={}", errorCode.getCode());
-		return createErrorResponse(errorCode);
+		ErrorResponse error = new ErrorResponse(errorCode.getCode(), errorCode.getMessage(), exception.getDetails(),
+			findTraceId());
+		return ResponseEntity
+			.status(errorCode.getStatus())
+			.body(ApiResponse.failure(error));
 	}
 
 	// 내부 정보(메시지, SQL, 스택 트레이스)는 로그에만 남기고 응답에는 일반화된 메시지만 준다.
