@@ -1,0 +1,179 @@
+package com.nirvana.community.domain.post.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.nirvana.community.domain.board.entity.BoardFeatures;
+import com.nirvana.community.domain.board.entity.BoardType;
+import com.nirvana.community.domain.board.service.BoardPermissionChecker;
+import com.nirvana.community.domain.board.service.BoardReader;
+import com.nirvana.community.domain.post.entity.Post;
+import com.nirvana.community.domain.post.entity.PostImages;
+import com.nirvana.community.domain.post.entity.PostMedia;
+import com.nirvana.community.domain.post.entity.PostStatus;
+import com.nirvana.community.domain.post.repository.PostMediaRepository;
+import com.nirvana.community.domain.post.repository.PostRepository;
+import com.nirvana.community.global.auth.AccountType;
+import com.nirvana.community.global.auth.Requester;
+import com.nirvana.community.global.exception.BusinessException;
+import com.nirvana.community.global.exception.ErrorCode;
+
+// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절)을 확인한다. Repository는 가짜(Mock)다.
+// (COM-PST-30, COM-PST-31)
+@ExtendWith(MockitoExtension.class)
+class PostWriterMediaTest {
+
+	private static final Long BOARD_ID = 1L;
+	private static final Long POST_ID = 10L;
+	private static final Requester USER = new Requester(UUID.randomUUID(), AccountType.USER);
+	private static final UUID KEPT = UUID.randomUUID();
+	private static final UUID ADDED = UUID.randomUUID();
+	private static final UUID REMOVED = UUID.randomUUID();
+
+	@Mock
+	private PostRepository postRepository;
+	@Mock
+	private PostMediaRepository postMediaRepository;
+	@Mock
+	private BoardReader boardReader;
+	@Mock
+	private BoardPermissionChecker boardPermissionChecker;
+	@InjectMocks
+	private PostWriter postWriter;
+
+	@Test
+	void 이미지_첨부가_꺼진_게시판에_이미지가_있는_글은_거절한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("NOTICE")).willReturn(board("NOTICE", false));
+
+		assertThatThrownBy(() -> create("NOTICE", new PostImages(List.of(ADDED))))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.IMAGE_NOT_ALLOWED);
+		verify(postRepository, never()).save(any());
+	}
+
+	@Test
+	void 이미지_첨부가_꺼진_게시판도_이미지가_없으면_저장한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("NOTICE")).willReturn(board("NOTICE", false));
+		given(postRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+		create("NOTICE", new PostImages(List.of()));
+
+		verify(postRepository).save(any());
+	}
+
+	@Test
+	void 작성하면_본문_이미지를_모두_연결한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		create("COMMUNITY", new PostImages(List.of(KEPT, ADDED)));
+
+		assertThat(savedLinks()).containsExactly(KEPT, ADDED);
+	}
+
+	@Test
+	void 수정하면_빠진_이미지는_연결을_끊고_새_이미지는_연결한다() {
+		givenEditablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, REMOVED));
+
+		update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED));
+
+		verify(postMediaRepository).deleteByPostIdAndMediaUuidIn(POST_ID, List.of(REMOVED));
+		assertThat(savedLinks()).containsExactly(ADDED);
+	}
+
+	@Test
+	void 그사이_연결이_바뀌어_확인하지_않은_새_이미지가_생기면_거절한다() {
+		givenEditablePost();
+		// 미디어 확인 전에는 KEPT가 연결돼 있었지만 다른 수정이 그 연결을 끊었다.
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of());
+
+		assertThatThrownBy(() -> update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED)))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.POST_IMAGES_CHANGED);
+		verify(postMediaRepository, never()).saveAll(any());
+		verify(postMediaRepository, never()).deleteByPostIdAndMediaUuidIn(anyLong(), anyCollection());
+	}
+
+	@Test
+	void 이미지_첨부가_꺼진_뒤에도_이미_있던_이미지는_두고_수정한다() {
+		givenEditablePost(false);
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, REMOVED));
+
+		update(new PostImages(List.of(KEPT)), List.of());
+
+		verify(postMediaRepository).deleteByPostIdAndMediaUuidIn(POST_ID, List.of(REMOVED));
+		assertThat(savedLinks()).isEmpty();
+	}
+
+	@Test
+	void 이미지_첨부가_꺼진_게시판의_글에_새_이미지를_넣으면_거절한다() {
+		givenEditablePost(false);
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT));
+
+		assertThatThrownBy(() -> update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED)))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.IMAGE_NOT_ALLOWED);
+		verify(postMediaRepository, never()).saveAll(any());
+	}
+
+	private void create(String boardCode, PostImages images) {
+		postWriter.create(boardCode, USER, "회원", "제목", "<p>글</p>", null, PostStatus.PUBLISHED, images);
+	}
+
+	private void update(PostImages images, List<UUID> checkedMediaUuids) {
+		postWriter.update(UUID.randomUUID(), USER, "제목", "<p>글</p>", null, images, checkedMediaUuids);
+	}
+
+	private void givenEditablePost() {
+		givenEditablePost(true);
+	}
+
+	private void givenEditablePost(boolean allowImage) {
+		Post post = withId(Post.create(BOARD_ID, null, USER, "회원", "제목", "<p>글</p>", LocalDateTime.now()));
+		given(postRepository.findByUuidWithWriteLock(any())).willReturn(Optional.of(post));
+		given(boardReader.getActiveBoardTypeById(BOARD_ID)).willReturn(board("COMMUNITY", allowImage));
+	}
+
+	@SuppressWarnings("unchecked")
+	private List<UUID> savedLinks() {
+		ArgumentCaptor<List<PostMedia>> saved = ArgumentCaptor.forClass(List.class);
+		verify(postMediaRepository).saveAll(saved.capture());
+		assertThat(saved.getValue()).allSatisfy(link -> assertThat(link.getPostId()).isEqualTo(POST_ID));
+		return saved.getValue().stream().map(PostMedia::getMediaUuid).toList();
+	}
+
+	private static Post withId(Post post) {
+		ReflectionTestUtils.setField(post, "id", POST_ID);
+		return post;
+	}
+
+	private static BoardType board(String code, boolean allowImage) {
+		BoardType boardType = BoardType.create(code, code,
+			new BoardFeatures(false, true, true, allowImage, false, false, false, 0), UUID.randomUUID());
+		ReflectionTestUtils.setField(boardType, "id", BOARD_ID);
+		return boardType;
+	}
+}
