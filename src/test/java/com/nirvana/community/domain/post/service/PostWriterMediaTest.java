@@ -152,7 +152,7 @@ class PostWriterMediaTest {
 	}
 
 	private void givenEditablePost(boolean allowImage) {
-		Post post = withId(Post.create(BOARD_ID, null, USER, "회원", "제목", "<p>글</p>", LocalDateTime.now()));
+		Post post = withId(Post.create(BOARD_ID, null, USER, "회원", "제목", "<p>글</p>", null, LocalDateTime.now()));
 		given(postRepository.findByUuidWithWriteLock(any())).willReturn(Optional.of(post));
 		given(boardReader.getActiveBoardTypeById(BOARD_ID)).willReturn(board("COMMUNITY", allowImage));
 	}

@@ -31,6 +31,7 @@ public enum ErrorCode {
 	POST_CONTENT_EMPTY(HttpStatus.BAD_REQUEST, "본문에 내용을 입력해주세요. 허용하지 않는 태그와 이미지는 저장되지 않습니다."),
 	IMAGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "이미지를 넣을 수 없는 게시판입니다."),
 	POST_IMAGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "본문 이미지는 50개까지 넣을 수 있습니다."),
+	INVALID_THUMBNAIL(HttpStatus.BAD_REQUEST, "대표 이미지는 본문에 넣은 이미지 중에서 골라주세요."),
 	MEDIA_NOT_ATTACHABLE(HttpStatus.BAD_REQUEST, "글에 붙일 수 없는 이미지가 있습니다."),
 	POST_IMAGES_CHANGED(HttpStatus.CONFLICT, "다른 수정과 겹쳐 저장하지 않았습니다. 글을 다시 불러와 수정해주세요."),
 	POST_NOT_COMMENTABLE(HttpStatus.CONFLICT, "공개된 글에만 댓글을 쓸 수 있습니다."),

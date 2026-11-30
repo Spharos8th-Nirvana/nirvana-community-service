@@ -4,11 +4,14 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
-// 글 본문에 들어 있는 이미지(미디어 UUID) 목록. 본문 순서이고 중복이 없으며 글 하나에 최대 50개다. (COM-PST-30)
-public record PostImages(List<UUID> mediaUuids) {
+// 글 본문에 들어 있는 이미지(미디어 UUID) 목록과 대표 이미지. 본문 순서이고 중복이 없으며 글 하나에 최대 50개다. (COM-PST-30)
+// 대표 이미지는 본문 이미지 중 하나이고, 지정하지 않으면 null이다. (COM-PST-32)
+public record PostImages(List<UUID> mediaUuids, @Nullable UUID thumbnailMediaUuid) {
 
 	public static final int MAX_COUNT = 50;
 
@@ -16,7 +19,14 @@ public record PostImages(List<UUID> mediaUuids) {
 		if (mediaUuids.size() > MAX_COUNT) {
 			throw new BusinessException(ErrorCode.POST_IMAGE_LIMIT_EXCEEDED);
 		}
+		if (thumbnailMediaUuid != null && !mediaUuids.contains(thumbnailMediaUuid)) {
+			throw new BusinessException(ErrorCode.INVALID_THUMBNAIL);
+		}
 		mediaUuids = List.copyOf(mediaUuids);
+	}
+
+	public PostImages(List<UUID> mediaUuids) {
+		this(mediaUuids, null);
 	}
 
 	public boolean isEmpty() {

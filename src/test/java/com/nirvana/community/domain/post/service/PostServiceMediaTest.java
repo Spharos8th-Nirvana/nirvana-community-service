@@ -181,15 +181,15 @@ class PostServiceMediaTest {
 	}
 
 	private static CreatePostRequest createRequest(String content) {
-		return new CreatePostRequest("제목", content, null, PostStatus.PUBLISHED);
+		return new CreatePostRequest("제목", content, null, null, PostStatus.PUBLISHED);
 	}
 
 	private static UpdatePostRequest updateRequest(String content) {
-		return new UpdatePostRequest("제목", content, null);
+		return new UpdatePostRequest("제목", content, null, null);
 	}
 
 	private static Post savedPost() {
-		return Post.createDraft(1L, null, USER, "회원", "제목", "<p>글</p>");
+		return Post.createDraft(1L, null, USER, "회원", "제목", "<p>글</p>", null);
 	}
 
 	@SuppressWarnings("unchecked")

@@ -49,8 +49,10 @@ public class PostWriter {
 		Long categoryId = resolveCategoryId(boardType, categoryUuid);
 
 		Post post = status == PostStatus.DRAFT
-			? Post.createDraft(boardType.getId(), categoryId, author, authorName, title, content)
-			: Post.create(boardType.getId(), categoryId, author, authorName, title, content, publishedNow());
+			? Post.createDraft(boardType.getId(), categoryId, author, authorName, title, content,
+				images.thumbnailMediaUuid())
+			: Post.create(boardType.getId(), categoryId, author, authorName, title, content,
+				images.thumbnailMediaUuid(), publishedNow());
 		Post saved = postRepository.save(post);
 		linkImages(saved.getId(), images.mediaUuids());
 		return saved;
@@ -68,7 +70,7 @@ public class PostWriter {
 		boardPermissionChecker.validateWritable(boardType.getId(), editor);
 		Long categoryId = resolveCategoryId(boardType, categoryUuid);
 
-		post.update(editor, title, content, categoryId);
+		post.update(editor, title, content, categoryId, images.thumbnailMediaUuid());
 		syncImages(post.getId(), boardType, images, checkedMediaUuids);
 		return post;
 	}
