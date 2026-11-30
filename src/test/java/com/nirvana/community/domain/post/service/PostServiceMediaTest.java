@@ -39,8 +39,8 @@ import com.nirvana.community.global.media.MediaAttachability;
 import com.nirvana.community.global.media.MediaClient;
 import com.nirvana.community.global.response.ErrorDetail;
 
-// 글 작성·수정 때 본문 이미지를 미디어 서비스에 확인하는 순서를 확인한다. 저장(PostWriter)과 미디어는 가짜(Mock)다.
-// (COM-PST-30, COM-PST-31, COM-INT-04, MED-GET-05, MED-INT-01)
+// 글 작성·수정 때 본문 이미지와 대표 이미지를 확인하는 순서를 확인한다. 저장(PostWriter)과 미디어는 가짜(Mock)다.
+// (COM-PST-30, COM-PST-31, COM-PST-32, COM-INT-04, MED-GET-05, MED-INT-01)
 @ExtendWith(MockitoExtension.class)
 class PostServiceMediaTest {
 
@@ -167,6 +167,49 @@ class PostServiceMediaTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.FORBIDDEN);
+		verifyNoInteractions(mediaClient, postWriter);
+	}
+
+	@Test
+	void 작성은_대표_이미지를_본문_이미지와_함께_넘긴다() {
+		given(mediaClient.checkAttachability(USER.accountUuid(), List.of(KEPT, ADDED)))
+			.willReturn(List.of(pass(KEPT), pass(ADDED)));
+		given(postWriter.create(any(), any(), any(), any(), any(), any(), any(), any())).willReturn(savedPost());
+
+		postService.create(USER, BOARD_CODE,
+			new CreatePostRequest("제목", imagesHtml(KEPT, ADDED), null, ADDED, PostStatus.PUBLISHED));
+
+		verify(postWriter).create(any(), any(), any(), any(), any(), any(), any(),
+			eq(new PostImages(List.of(KEPT, ADDED), ADDED)));
+	}
+
+	@Test
+	void 본문에_없는_이미지를_대표로_고르면_미디어를_부르지_않고_거절한다() {
+		assertThatThrownBy(() -> postService.create(USER, BOARD_CODE,
+			new CreatePostRequest("제목", imagesHtml(KEPT), null, ADDED, PostStatus.PUBLISHED)))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_THUMBNAIL);
+		verifyNoInteractions(mediaClient, postWriter);
+	}
+
+	@Test
+	void 이미지가_없는_글에_대표_이미지를_고르면_거절한다() {
+		assertThatThrownBy(() -> postService.create(USER, BOARD_CODE,
+			new CreatePostRequest("제목", "<p>글만</p>", null, ADDED, PostStatus.PUBLISHED)))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_THUMBNAIL);
+		verifyNoInteractions(mediaClient, postWriter);
+	}
+
+	@Test
+	void 수정에서_본문에서_뺀_이미지를_계속_대표로_고르면_거절한다() {
+		assertThatThrownBy(() -> postService.update(USER, POST_UUID,
+			new UpdatePostRequest("제목", imagesHtml(KEPT), null, ADDED)))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_THUMBNAIL);
 		verifyNoInteractions(mediaClient, postWriter);
 	}
 
