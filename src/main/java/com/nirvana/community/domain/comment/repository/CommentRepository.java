@@ -1,5 +1,6 @@
 package com.nirvana.community.domain.comment.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.nirvana.community.domain.comment.dto.PostCommentCountRow;
 import com.nirvana.community.domain.comment.entity.Comment;
 
 import jakarta.persistence.LockModeType;
@@ -55,4 +57,18 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 		order by c.createdAt asc, c.id asc
 		""")
 	List<Comment> findRepliesOfRoots(@Param("rootIds") Collection<Long> rootIds);
+
+	// 다건 조회: since 뒤에 댓글이 바뀐 글의 id. 보정 배치가 대상 글을 고를 때 쓴다.
+	@Query("select distinct c.postId from Comment c where c.updatedAt > :since")
+	List<Long> findPostIdsChangedSince(@Param("since") LocalDateTime since);
+
+	// 다건 조회: 글 여러 개의 삭제되지 않은 댓글 수(답글 포함)를 한 번에 센다. 숨김 여부는 보지 않는다. (COM-PST-21)
+	@Query("""
+		select new com.nirvana.community.domain.comment.dto.PostCommentCountRow(c.postId, count(c))
+		from Comment c
+		where c.postId in :postIds
+			and c.deleted = false
+		group by c.postId
+		""")
+	List<PostCommentCountRow> countNotDeletedByPostIds(@Param("postIds") Collection<Long> postIds);
 }
