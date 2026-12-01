@@ -132,6 +132,17 @@ class ReviewQueryServiceTest {
 		verifyNoInteractions(boardReader, boardPermissionChecker);
 	}
 
+	@Test
+	void 후기_행이_없는_글이면_REVIEW_NOT_FOUND() {
+		UUID postUuid = UUID.randomUUID();
+		given(reviewDetailRepository.existsByPostUuid(postUuid)).willReturn(false);
+
+		assertThatThrownBy(() -> reviewQueryService.validateReviewExists(postUuid))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ErrorCode.REVIEW_NOT_FOUND);
+	}
+
 	private void givenReviewBoard() {
 		BoardType reviewBoard = mock(BoardType.class);
 		given(reviewBoard.getId()).willReturn(REVIEW_TYPE_ID);
