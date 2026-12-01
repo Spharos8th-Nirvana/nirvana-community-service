@@ -1,0 +1,125 @@
+package com.nirvana.community.domain.post.service;
+
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.nirvana.community.domain.board.entity.BoardType;
+import com.nirvana.community.domain.board.service.BoardPermissionChecker;
+import com.nirvana.community.domain.board.service.BoardReader;
+import com.nirvana.community.domain.post.entity.Post;
+import com.nirvana.community.domain.post.entity.PostStatus;
+import com.nirvana.community.domain.post.repository.PostRepository;
+import com.nirvana.community.global.auth.Requester;
+import com.nirvana.community.global.exception.BusinessException;
+import com.nirvana.community.global.exception.ErrorCode;
+
+import lombok.RequiredArgsConstructor;
+
+// 게시글 작성·수정·삭제 중 DB 트랜잭션이 필요한 부분(확인과 저장)만 맡는다. PostService가 준비를 끝낸 뒤 부른다.
+// 게시판·카테고리를 잠근 채 확인하고 같은 트랜잭션에서 저장해야 확인과 저장 사이에 상태가 바뀌지 않는다.
+// PostService 안의 메서드로 두면 같은 클래스 안 호출이라 @Transactional이 걸리지 않아(self-invocation) 클래스를 나눴다.
+@Component
+@RequiredArgsConstructor
+public class PostWriter {
+
+	private final PostRepository postRepository;
+	private final BoardReader boardReader;
+	private final BoardPermissionChecker boardPermissionChecker;
+
+	// 게시판 잠금·확인 → 작성 권한 확인 → 카테고리 잠금·확인 → 글 생성(임시저장 또는 공개) → 저장. (COM-PST-01, COM-PST-05)
+	// 임시저장도 게시판·권한·카테고리 규칙은 공개 작성과 같다. status는 요청 DTO가 DRAFT·PUBLISHED만 통과시킨다.
+	@Transactional
+	public Post create(String boardCode, Requester author, String authorName, String title, String content,
+		@Nullable UUID categoryUuid, PostStatus status) {
+		BoardType boardType = getWritableBoardType(boardCode);
+		boardPermissionChecker.validateWritable(boardType.getId(), author);
+		Long categoryId = resolveCategoryId(boardType, categoryUuid);
+
+		Post post = status == PostStatus.DRAFT
+			? Post.createDraft(boardType.getId(), categoryId, author, authorName, title, content)
+			: Post.create(boardType.getId(), categoryId, author, authorName, title, content, publishedNow());
+		return postRepository.save(post);
+	}
+
+	// 글 조회(없는 글·남의 임시저장·예약 글은 404) → 작성자·삭제 여부 확인 → 게시판 확인 → 작성 권한 확인
+	// → 카테고리 잠금·확인 → 수정. 변경 내용은 트랜잭션이 끝날 때 저장된다. (COM-PST-08, COM-PST-15, COM-BRD-04)
+	@Transactional
+	public Post update(UUID postUuid, Requester editor, String title, String content, @Nullable UUID categoryUuid) {
+		Post post = getVisiblePost(postUuid, editor);
+		post.validateUpdatableBy(editor);
+		BoardType boardType = boardReader.getActiveBoardTypeById(post.getTypeId());
+		boardPermissionChecker.validateWritable(boardType.getId(), editor);
+		Long categoryId = resolveCategoryId(boardType, categoryUuid);
+
+		post.update(editor, title, content, categoryId);
+		return post;
+	}
+
+	// 글 조회(없는 글·남의 임시저장·예약 글은 404) → 작성자·삭제 여부 확인 → 게시판 확인 → 작성 권한 확인
+	// → 공개(공개 시각은 지금). 게시판·권한 확인은 수정과 같다. 변경 내용은 트랜잭션이 끝날 때 저장된다. (COM-PST-12, COM-PST-14)
+	@Transactional
+	public Post publish(UUID postUuid, Requester editor) {
+		Post post = getVisiblePost(postUuid, editor);
+		post.validateUpdatableBy(editor);
+		BoardType boardType = boardReader.getActiveBoardTypeById(post.getTypeId());
+		boardPermissionChecker.validateWritable(boardType.getId(), editor);
+
+		post.publish(editor, publishedNow());
+		return post;
+	}
+
+	// 글 조회(없는 글·남의 임시저장·예약 글은 404, ADMIN도 같다) → 삭제 표시. 이미 삭제된 글이어도 같은 결과로 끝난다.
+	// 게시판 운영 여부·작성 권한은 보지 않는다. 삭제는 작성자 본인과 ADMIN이면 할 수 있다. (COM-PST-09, COM-PST-15, 4.5)
+	@Transactional
+	public void delete(UUID postUuid, Requester requester) {
+		getVisiblePost(postUuid, requester).delete(requester);
+	}
+
+	// 요청자에게 글이 있는 것으로 보이지 않으면 없는 글로 본다. (4.5)
+	private Post getVisiblePost(UUID postUuid, Requester requester) {
+		return postRepository.findByUuid(postUuid)
+			.filter(post -> post.isVisibleTo(requester))
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+	}
+
+	// posts.scheduledAt은 DATETIME(초 단위)이라 MySQL이 소수 초를 반올림한다. 응답 값과 저장 값이 같도록 초 단위로 자른다.
+	private LocalDateTime publishedNow() {
+		return LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+	}
+
+	// 운영 중인 게시판이어야 하고(COM-BRD-12), 리뷰 게시판은 일반 글로 쓸 수 없다(COM-PST-11).
+	private BoardType getWritableBoardType(String boardCode) {
+		BoardType boardType = boardReader.getActiveBoardTypeWithShareLock(boardCode);
+		if (boardType.isReview()) {
+			throw new BusinessException(ErrorCode.REVIEW_BOARD_WRITE_NOT_ALLOWED);
+		}
+		return boardType;
+	}
+
+	// 작성과 수정이 같이 쓴다. 카테고리를 쓰는 게시판은 그 게시판의 사용 중인 카테고리를 꼭 고르고, 쓰지 않는 게시판은 카테고리를 받지 않는다.
+	// 없는 것, 다른 게시판 것, 보관된 것은 구분하지 않고 INVALID_CATEGORY로 거절한다. (COM-PST-02, COM-BRD-22)
+	private @Nullable Long resolveCategoryId(BoardType boardType, @Nullable UUID categoryUuid) {
+		if (!boardType.isUseCategory()) {
+			rejectCategory(categoryUuid);
+			return null;
+		}
+		if (categoryUuid == null) {
+			throw new BusinessException(ErrorCode.CATEGORY_REQUIRED);
+		}
+		return boardReader.findCategoryWithShareLock(categoryUuid)
+			.filter(category -> category.isUsableIn(boardType))
+			.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CATEGORY))
+			.getId();
+	}
+
+	private void rejectCategory(@Nullable UUID categoryUuid) {
+		if (categoryUuid != null) {
+			throw new BusinessException(ErrorCode.CATEGORY_NOT_ALLOWED);
+		}
+	}
+}

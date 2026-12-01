@@ -1,11 +1,45 @@
+server:
+  port: ${SERVER_PORT:8087}
+
 spring:
   application:
-    name: spring-service-template
+    name: community-service
   profiles:
     default: local
   cloud:
     config:
       enabled: false
+  # DDL 컬럼이 camelCase라 Entity 필드 이름을 그대로 테이블·컬럼 이름으로 쓴다. (기본값은 snake_case로 바꾼다)
+  jpa:
+    hibernate:
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+  # 목록 요청 page는 0부터, size 기본 20·최대 100. 100을 넘으면 100으로 처리된다. (COM-NFR-02, COM-NFR-08)
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+    # 조회수 중복 방지용 Redis. 연결·응답을 기다리는 시간을 짧게 둬서 Redis가 늦거나 꺼져도 글 상세가 오래 멈추지 않게 한다.
+    # Redis는 StringRedisTemplate으로만 쓰므로 Spring Data Redis 저장소(repository) 탐색은 끈다.
+    redis:
+      connect-timeout: 500ms
+      timeout: 500ms
+      repositories:
+        enabled: false
+
+# MongoDB는 집계 수 읽기용이라 꺼져도 서비스는 동작한다. 전체 health 판정(/actuator/health)에서 뺀다.
+# Redis도 조회수 중복 방지용이라 꺼지면 조회수만 안 오르고 서비스는 동작한다. 같이 뺀다.
+management:
+  health:
+    mongodb:
+      enabled: false
+    redis:
+      enabled: false
+
+eureka:
+  client:
+    enabled: false   # 로컬에서는 Eureka 없이 실행 (서버는 aws 프로필에서 켠다)
 
 springdoc:
   api-docs:
@@ -17,11 +51,71 @@ spring:
   config:
     activate:
       on-profile: local
+  datasource:
+    # 시각은 UTC로 저장한다. forceConnectionTimeZoneToSession: DB가 직접 채우는 시각(DEFAULT CURRENT_TIMESTAMP)도 UTC가 되게
+    # 이 접속의 시간대를 UTC로 맞춘다. 로컬 MySQL 컨테이너의 기본 시간대는 KST다.
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:13307}/nirvana_community?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    username: ${DB_USERNAME:community}
+    password: ${DB_PASSWORD:community}
+  # 게시글 집계 수(조회수·좋아요 수·댓글 수)를 읽는 MongoDB. 로컬 컨테이너는 인증 없이 띄운다.
+  # serverSelectionTimeoutMS: MongoDB에 연결하지 못할 때 기다리는 시간. 기본값 30초면 목록·상세가 그만큼 멈춘다.
+  mongodb:
+    uri: mongodb://${MONGO_HOST:localhost}:${MONGO_PORT:27117}/nirvana_community?serverSelectionTimeoutMS=2000
+  # 조회수 중복 방지용 Redis. 로컬 컨테이너(community-redis)는 인증 없이 띄운다.
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:16379}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+management:
+  endpoint:
+    health:
+      show-details: always
 
 springdoc:
   api-docs:
     enabled: true
   swagger-ui:
+    enabled: true
+---
+spring:
+  config:
+    activate:
+      on-profile: aws
+  datasource:
+    # 서버 env 파일에서 받음 (/home/ubuntu/env/community.env)
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  # MongoDB(Atlas)는 나중에 연결. 지금은 연결 실패를 2초 만에 끝내도록만 둔다
+  mongodb:
+    uri: ${MONGO_URI:mongodb://localhost:27017/nirvana_community?serverSelectionTimeoutMS=2000}
+  jpa:
+    hibernate:
+      ddl-auto: none   # 서버 DB 는 DDL 로 이미 만들어 둠
+    open-in-view: false
+
+server:
+  forward-headers-strategy: framework
+
+eureka:
+  client:
+    enabled: true
+    service-url:
+      defaultZone: ${EUREKA_URL:http://eureka:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+springdoc:
+  api-docs:
     enabled: true
 ---
 spring:
