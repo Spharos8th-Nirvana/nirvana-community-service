@@ -22,7 +22,7 @@ import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.config.JpaAuditingConfig;
 
-// 후기 목록 쿼리(posts + reviewDetails 조인)를 H2 메모리 DB로 확인한다. (COM-REV-06, COM-REV-07, COM-REV-08, COM-REV-10)
+// 후기 목록 쿼리(posts + reviewDetails 조인)를 H2 메모리 DB로 확인한다. (COM-REV-04, COM-REV-06, COM-REV-07, COM-REV-08, COM-REV-10)
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Import(JpaAuditingConfig.class)
 class ReviewDetailRepositoryTest {
@@ -230,6 +230,17 @@ class ReviewDetailRepositoryTest {
 			.containsExactlyInAnyOrder(mine, deletedMine, hiddenMine);
 		assertThat(reviewDetailRepository.findWrittenBookingUuids(
 			List.of(mine), AUTHOR.accountUuid(), AccountType.OPERATOR)).isEmpty();
+	}
+
+	@Test
+	void 후기_행이_있는_글만_후기로_본다() {
+		Post review = savedReview(BASE, TEMPLE, PROGRAM);
+		Post plain = entityManager.persistFlushFind(
+			Post.create(OTHER_TYPE_ID, null, AUTHOR, "회원", "일반 글", "<p>글</p>", null, null, BASE));
+
+		assertThat(reviewDetailRepository.existsByPostUuid(review.getUuid())).isTrue();
+		assertThat(reviewDetailRepository.existsByPostUuid(plain.getUuid())).isFalse();
+		assertThat(reviewDetailRepository.existsByPostUuid(UUID.randomUUID())).isFalse();
 	}
 
 	private Post savedReviewOf(Requester author, UUID bookingUuid) {
