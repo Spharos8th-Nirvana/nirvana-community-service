@@ -31,6 +31,8 @@ import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSummaryRow;
 import com.nirvana.community.domain.review.repository.ReviewDetailRepository;
+import com.nirvana.community.global.auth.AccountType;
+import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 import com.nirvana.community.global.response.PageResponse;
@@ -96,6 +98,21 @@ class ReviewQueryServiceTest {
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ErrorCode.BOARD_NOT_FOUND);
 		verifyNoInteractions(boardPermissionChecker, reviewDetailRepository);
+	}
+
+	@Test
+	void 내_후기는_게시판과_열람_권한을_보지_않고_요청자_기준으로_정렬_없이_읽는다() {
+		Requester user = new Requester(UUID.randomUUID(), AccountType.USER);
+		given(reviewDetailRepository.findMySummaries(eq(user.accountUuid()), eq(AccountType.USER), any()))
+			.willReturn(new PageImpl<>(List.of()));
+
+		reviewQueryService.listMyReviews(user, PageRequest.of(0, 20, Sort.by("title")));
+
+		ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+		verify(reviewDetailRepository).findMySummaries(eq(user.accountUuid()), eq(AccountType.USER),
+			pageable.capture());
+		assertThat(pageable.getValue().getSort().isUnsorted()).isTrue();
+		verifyNoInteractions(boardReader, boardPermissionChecker);
 	}
 
 	private void givenReviewBoard() {
