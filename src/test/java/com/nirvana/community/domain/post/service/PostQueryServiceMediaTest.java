@@ -71,7 +71,7 @@ class PostQueryServiceMediaTest {
 
 	@Test
 	void 남의_임시저장_글은_없는_글로_본다() {
-		Post draft = Post.createDraft(1L, null, AUTHOR, "회원", "제목", "<p>글</p>");
+		Post draft = Post.createDraft(1L, null, AUTHOR, "회원", "제목", "<p>글</p>", null);
 		given(postRepository.findByUuid(POST_UUID)).willReturn(Optional.of(draft));
 
 		assertRejected(OTHER, ErrorCode.POST_NOT_FOUND);
@@ -95,6 +95,6 @@ class PostQueryServiceMediaTest {
 	}
 
 	private static Post publishedPost() {
-		return Post.create(1L, null, AUTHOR, "회원", "제목", "<p>글</p>", LocalDateTime.now());
+		return Post.create(1L, null, AUTHOR, "회원", "제목", "<p>글</p>", null, LocalDateTime.now());
 	}
 }

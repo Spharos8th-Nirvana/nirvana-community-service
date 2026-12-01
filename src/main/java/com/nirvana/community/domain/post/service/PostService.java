@@ -54,12 +54,13 @@ public class PostService {
 	private final PostStatsReader postStatsReader;
 	private final PostViewCounter postViewCounter;
 
-	// 본문 정제 → 이미지 개수 확인 → 작성자 이름 조회 → 미디어 확인 → (트랜잭션) 확인과 저장·이미지 연결.
-	// 임시저장도 같은 순서다. (COM-PST-01, COM-PST-04, COM-PST-05, COM-PST-30)
+	// 본문 정제 → 이미지 개수·대표 이미지 확인 → 작성자 이름 조회 → 미디어 확인 → (트랜잭션) 확인과 저장·이미지 연결.
+	// 임시저장도 같은 순서다. (COM-PST-01, COM-PST-04, COM-PST-05, COM-PST-30, COM-PST-32)
 	// 작성자 이름은 나중에 Member·Temple 원격 호출로 바뀐다. 그동안 DB 커넥션을 붙잡지 않도록 트랜잭션 전에 구한다.
 	public CreatePostResponse create(Requester requester, String boardCode, CreatePostRequest request) {
 		String content = postContentSanitizer.sanitize(request.content());
-		PostImages images = new PostImages(postContentSanitizer.extractMediaUuids(content));
+		PostImages images = new PostImages(postContentSanitizer.extractMediaUuids(content),
+			request.thumbnailMediaUuid());
 		String authorName = authorNameProvider.getAuthorName(requester);
 		validateAttachable(requester, images.mediaUuids());
 		Post post = postWriter.create(boardCode, requester, authorName, request.title(), content,
@@ -67,12 +68,13 @@ public class PostService {
 		return CreatePostResponse.from(post);
 	}
 
-	// 본문 정제 → 이미지 개수 확인 → (트랜잭션) 수정할 수 있는 글인지 확인·기존 연결 읽기 → 새 이미지만 미디어 확인
-	// → (트랜잭션) 확인과 수정·연결 맞추기.
-	// (COM-PST-08, COM-PST-04, COM-PST-31, MED-GET-05)
+	// 본문 정제 → 이미지 개수·대표 이미지 확인 → (트랜잭션) 수정할 수 있는 글인지 확인·기존 연결 읽기
+	// → 새 이미지만 미디어 확인 → (트랜잭션) 확인과 수정·연결 맞추기.
+	// (COM-PST-08, COM-PST-04, COM-PST-31, COM-PST-32, MED-GET-05)
 	public UpdatePostResponse update(Requester requester, UUID postUuid, UpdatePostRequest request) {
 		String content = postContentSanitizer.sanitize(request.content());
-		PostImages images = new PostImages(postContentSanitizer.extractMediaUuids(content));
+		PostImages images = new PostImages(postContentSanitizer.extractMediaUuids(content),
+			request.thumbnailMediaUuid());
 		List<UUID> newMediaUuids = images.addedTo(postQueryService.findAttachedMediaUuidsForUpdate(postUuid, requester));
 		validateAttachable(requester, newMediaUuids);
 		Post post = postWriter.update(postUuid, requester, request.title(), content, request.categoryUuid(),

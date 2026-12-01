@@ -37,8 +37,8 @@ import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
-// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절)을 확인한다. Repository는 가짜(Mock)다.
-// (COM-PST-30, COM-PST-31)
+// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지 저장)을 확인한다.
+// Repository는 가짜(Mock)다. (COM-PST-30, COM-PST-31, COM-PST-32)
 @ExtendWith(MockitoExtension.class)
 class PostWriterMediaTest {
 
@@ -117,8 +117,59 @@ class PostWriterMediaTest {
 	}
 
 	@Test
+	void 작성하면_고른_대표_이미지를_저장한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED), ADDED));
+
+		assertThat(post.getThumbnailMediaUuid()).isEqualTo(ADDED);
+	}
+
+	@Test
+	void 임시저장도_고른_대표_이미지를_저장한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		Post post = postWriter.create("COMMUNITY", USER, "회원", "제목", "<p>글</p>", null, PostStatus.DRAFT,
+			new PostImages(List.of(KEPT), KEPT));
+
+		assertThat(post.getThumbnailMediaUuid()).isEqualTo(KEPT);
+	}
+
+	@Test
+	void 대표_이미지를_고르지_않고_작성하면_없다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED)));
+
+		assertThat(post.getThumbnailMediaUuid()).isNull();
+	}
+
+	@Test
+	void 수정하면_대표_이미지를_보낸_값으로_바꾼다() {
+		Post post = givenEditablePost(KEPT);
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, ADDED));
+
+		update(new PostImages(List.of(KEPT, ADDED), ADDED), List.of());
+
+		assertThat(post.getThumbnailMediaUuid()).isEqualTo(ADDED);
+	}
+
+	@Test
+	void 수정에서_대표_이미지를_보내지_않으면_비운다() {
+		Post post = givenEditablePost(KEPT);
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT));
+
+		update(new PostImages(List.of(KEPT)), List.of());
+
+		assertThat(post.getThumbnailMediaUuid()).isNull();
+	}
+
+	@Test
 	void 이미지_첨부가_꺼진_뒤에도_이미_있던_이미지는_두고_수정한다() {
-		givenEditablePost(false);
+		givenEditablePost(null, false);
 		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, REMOVED));
 
 		update(new PostImages(List.of(KEPT)), List.of());
@@ -129,7 +180,7 @@ class PostWriterMediaTest {
 
 	@Test
 	void 이미지_첨부가_꺼진_게시판의_글에_새_이미지를_넣으면_거절한다() {
-		givenEditablePost(false);
+		givenEditablePost(null, false);
 		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT));
 
 		assertThatThrownBy(() -> update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED)))
@@ -139,8 +190,8 @@ class PostWriterMediaTest {
 		verify(postMediaRepository, never()).saveAll(any());
 	}
 
-	private void create(String boardCode, PostImages images) {
-		postWriter.create(boardCode, USER, "회원", "제목", "<p>글</p>", null, PostStatus.PUBLISHED, images);
+	private Post create(String boardCode, PostImages images) {
+		return postWriter.create(boardCode, USER, "회원", "제목", "<p>글</p>", null, PostStatus.PUBLISHED, images);
 	}
 
 	private void update(PostImages images, List<UUID> checkedMediaUuids) {
@@ -148,13 +199,19 @@ class PostWriterMediaTest {
 	}
 
 	private void givenEditablePost() {
-		givenEditablePost(true);
+		givenEditablePost(null);
 	}
 
-	private void givenEditablePost(boolean allowImage) {
-		Post post = withId(Post.create(BOARD_ID, null, USER, "회원", "제목", "<p>글</p>", LocalDateTime.now()));
+	private Post givenEditablePost(UUID thumbnailMediaUuid) {
+		return givenEditablePost(thumbnailMediaUuid, true);
+	}
+
+	private Post givenEditablePost(UUID thumbnailMediaUuid, boolean allowImage) {
+		Post post = withId(Post.create(BOARD_ID, null, USER, "회원", "제목", "<p>글</p>", thumbnailMediaUuid,
+			LocalDateTime.now()));
 		given(postRepository.findByUuidWithWriteLock(any())).willReturn(Optional.of(post));
 		given(boardReader.getActiveBoardTypeById(BOARD_ID)).willReturn(board("COMMUNITY", allowImage));
+		return post;
 	}
 
 	@SuppressWarnings("unchecked")

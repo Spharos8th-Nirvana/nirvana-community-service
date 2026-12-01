@@ -24,6 +24,9 @@ public record CreatePostRequest(
 	// 카테고리를 쓰는 게시판에서만 보낸다. 형식이 UUID가 아니면 본문을 읽지 못해 400이다. (COM-PST-02)
 	@Nullable UUID categoryUuid,
 
+	// 대표 이미지. 본문 이미지 중 하나만 고르고 보내지 않으면 대표 이미지가 없다. (COM-PST-32)
+	@Nullable UUID thumbnailMediaUuid,
+
 	// 작성할 때 고르는 상태. DRAFT(임시저장) 또는 PUBLISHED(바로 공개)만 받고, 보내지 않으면 PUBLISHED다. (COM-PST-05)
 	// 예약(SCHEDULED)은 아직 만들지 않아 받지 않는다(COM-PST-06). 없는 값이면 본문을 읽지 못해 400이다.
 	@Nullable PostStatus status

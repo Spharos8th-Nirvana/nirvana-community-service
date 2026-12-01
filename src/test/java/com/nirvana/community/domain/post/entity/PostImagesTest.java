@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
-// 본문 이미지 개수 제한과 수정 때 새 이미지·빠진 이미지 고르기를 확인한다. (COM-PST-30, COM-PST-31, MED-GET-05)
+// 본문 이미지 개수 제한, 대표 이미지 규칙, 수정 때 새 이미지·빠진 이미지 고르기를 확인한다. (COM-PST-30, COM-PST-31, COM-PST-32, MED-GET-05)
 class PostImagesTest {
 
 	private static final UUID KEPT = UUID.randomUUID();
@@ -44,6 +44,34 @@ class PostImagesTest {
 		PostImages images = new PostImages(List.of(KEPT, ADDED));
 
 		assertThat(images.removedFrom(List.of(KEPT, REMOVED))).containsExactly(REMOVED);
+	}
+
+	@Test
+	void 대표_이미지는_본문_이미지_중_하나를_고를_수_있다() {
+		PostImages images = new PostImages(List.of(KEPT, ADDED), ADDED);
+
+		assertThat(images.thumbnailMediaUuid()).isEqualTo(ADDED);
+	}
+
+	@Test
+	void 대표_이미지를_고르지_않으면_없다() {
+		assertThat(new PostImages(List.of(KEPT, ADDED), null).thumbnailMediaUuid()).isNull();
+	}
+
+	@Test
+	void 본문에_없는_이미지는_대표_이미지로_고를_수_없다() {
+		assertThatThrownBy(() -> new PostImages(List.of(KEPT, ADDED), REMOVED))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_THUMBNAIL);
+	}
+
+	@Test
+	void 이미지가_없는_글은_대표_이미지를_고를_수_없다() {
+		assertThatThrownBy(() -> new PostImages(List.of(), KEPT))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_THUMBNAIL);
 	}
 
 	private static List<UUID> uuids(int count) {
