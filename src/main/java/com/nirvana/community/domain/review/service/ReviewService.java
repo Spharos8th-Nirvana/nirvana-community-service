@@ -25,4 +25,11 @@ public class ReviewService {
 		reviewQueryService.validateReviewExists(postUuid);
 		return postService.update(requester, postUuid, request.toUpdatePostRequest());
 	}
+
+	// 후기인지 확인(404) → 게시글 삭제(작성자 본인·ADMIN, 남의 글 403, 이미 삭제면 그대로). (COM-REV-05)
+	// reviewDetails 행은 지우지 않아 같은 예약으로 다시 쓸 수 없다(bookingUuid UNIQUE).
+	public void delete(Requester requester, UUID postUuid) {
+		reviewQueryService.validateReviewExists(postUuid);
+		postService.delete(requester, postUuid);
+	}
 }
