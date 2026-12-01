@@ -22,6 +22,7 @@ import com.nirvana.community.domain.post.repository.PostRepository;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
+import com.nirvana.community.global.outbox.OutboxEventRecorder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,10 +33,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PostWriter {
 
+	// 미디어 연결 이벤트의 ownerType. (MED-INT-02)
+	private static final String MEDIA_OWNER_TYPE = "POST";
+
 	private final PostRepository postRepository;
 	private final PostMediaRepository postMediaRepository;
 	private final BoardReader boardReader;
 	private final BoardPermissionChecker boardPermissionChecker;
+	private final OutboxEventRecorder outboxEventRecorder;
 
 	// 게시판 잠금·확인 → 작성 권한 확인 → 이미지 허용 확인 → 카테고리 잠금·확인 → 글 생성(임시저장 또는 공개) → 저장
 	// → 이미지 연결. images는 미디어 확인을 통과한 것이어야 한다. (COM-PST-01, COM-PST-05, COM-PST-30)
@@ -54,7 +59,7 @@ public class PostWriter {
 			: Post.create(boardType.getId(), categoryId, author, authorName, title, content,
 				images.thumbnailMediaUuid(), images.thumbnailUrl(), publishedNow());
 		Post saved = postRepository.save(post);
-		linkImages(saved.getId(), images.mediaUuids());
+		linkImages(saved, images.mediaUuids(), author);
 		return saved;
 	}
 
@@ -71,7 +76,7 @@ public class PostWriter {
 		Long categoryId = resolveCategoryId(boardType, categoryUuid);
 
 		post.update(editor, title, content, categoryId, images.thumbnailMediaUuid(), images.thumbnailUrl());
-		syncImages(post.getId(), boardType, images, checkedMediaUuids);
+		syncImages(post, editor, boardType, images, checkedMediaUuids);
 		return post;
 	}
 
@@ -116,8 +121,9 @@ public class PostWriter {
 	}
 
 	// 지금 연결을 본문에 맞춘다. 확인하지 않은 새 이미지가 있으면 그사이 다른 수정이 연결을 바꾼 것이라 거절한다. (COM-PST-31)
-	private void syncImages(Long postId, BoardType boardType, PostImages images, Collection<UUID> checkedMediaUuids) {
-		List<UUID> linked = postMediaRepository.findMediaUuidsByPostId(postId);
+	private void syncImages(Post post, Requester editor, BoardType boardType, PostImages images,
+		Collection<UUID> checkedMediaUuids) {
+		List<UUID> linked = postMediaRepository.findMediaUuidsByPostId(post.getId());
 		List<UUID> added = images.addedTo(linked);
 		// 이미지 첨부가 꺼져도 이미 있던 이미지는 둔다. 새로 넣는 것만 막는다. (COM-PST-30)
 		if (!added.isEmpty() && !boardType.isAllowImage()) {
@@ -128,13 +134,18 @@ public class PostWriter {
 		}
 		List<UUID> removed = images.removedFrom(linked);
 		if (!removed.isEmpty()) {
-			postMediaRepository.deleteByPostIdAndMediaUuidIn(postId, removed);
+			postMediaRepository.deleteByPostIdAndMediaUuidIn(post.getId(), removed);
 		}
-		linkImages(postId, added);
+		linkImages(post, added, editor);
 	}
 
-	private void linkImages(Long postId, List<UUID> mediaUuids) {
-		postMediaRepository.saveAll(mediaUuids.stream().map(mediaUuid -> PostMedia.of(mediaUuid, postId)).toList());
+	// 새 연결을 저장하고, 새 이미지가 있으면 같은 트랜잭션에 MediaAttached를 기록한다. (COM-INT-04, MED-INT-02)
+	private void linkImages(Post post, List<UUID> mediaUuids, Requester actor) {
+		postMediaRepository.saveAll(
+			mediaUuids.stream().map(mediaUuid -> PostMedia.of(mediaUuid, post.getId())).toList());
+		if (!mediaUuids.isEmpty()) {
+			outboxEventRecorder.recordMediaAttached(MEDIA_OWNER_TYPE, post.getUuid(), mediaUuids, actor.accountUuid());
+		}
 	}
 
 	// posts.scheduledAt은 DATETIME(초 단위)이라 MySQL이 소수 초를 반올림한다. 응답 값과 저장 값이 같도록 초 단위로 자른다.

@@ -36,6 +36,7 @@ import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
+import com.nirvana.community.global.outbox.OutboxEventRecorder;
 
 // 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지·주소 저장)을 확인한다.
 // Repository는 가짜(Mock)다. (COM-PST-30, COM-PST-31, COM-PST-32)
@@ -57,6 +58,8 @@ class PostWriterMediaTest {
 	private BoardReader boardReader;
 	@Mock
 	private BoardPermissionChecker boardPermissionChecker;
+	@Mock
+	private OutboxEventRecorder outboxEventRecorder;
 	@InjectMocks
 	private PostWriter postWriter;
 
