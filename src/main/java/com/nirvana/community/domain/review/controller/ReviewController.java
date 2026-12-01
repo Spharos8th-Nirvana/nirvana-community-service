@@ -6,11 +6,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSearchRequest;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.service.ReviewQueryService;
 import com.nirvana.community.global.auth.CurrentRequester;
 import com.nirvana.community.global.auth.Requester;
+import com.nirvana.community.global.auth.UserOnly;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.PageResponse;
 
@@ -18,6 +20,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 // 후기 API. 후기는 REVIEW 게시판의 글이고 사찰·프로그램 정보는 reviewDetails에 있다.
+// 내 후기 API는 메서드의 @UserOnly(인터셉터)가 USER인지 확인한다. 사찰·프로그램별 목록은 로그인 없이 부른다.
 @RestController
 @RequiredArgsConstructor
 public class ReviewController implements ReviewControllerDocs {
@@ -32,5 +35,14 @@ public class ReviewController implements ReviewControllerDocs {
 		Pageable pageable) {
 		return ApiResponse.success(
 			reviewQueryService.listVisibleReviews(search.templeUuid(), search.programUuid(), requester, pageable));
+	}
+
+	@Override
+	@UserOnly
+	@GetMapping("/api/v1/reviews/me")
+	public ApiResponse<PageResponse<MyReviewSummaryResponse>> listMine(
+		@CurrentRequester Requester requester,
+		Pageable pageable) {
+		return ApiResponse.success(reviewQueryService.listMyReviews(requester, pageable));
 	}
 }

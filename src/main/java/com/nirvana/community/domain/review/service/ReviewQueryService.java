@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.nirvana.community.domain.board.entity.BoardType;
 import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
+import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.repository.ReviewDetailRepository;
 import com.nirvana.community.global.auth.Requester;
@@ -18,7 +19,7 @@ import com.nirvana.community.global.response.PageResponse;
 
 import lombok.RequiredArgsConstructor;
 
-// 후기 조회. 후기는 REVIEW 게시판의 글이라 게시판 확인과 열람 권한 확인을 거친다. (COM-BRD-01)
+// 후기 조회. 남의 후기를 보는 목록은 REVIEW 게시판 확인과 열람 권한 확인을 거친다. (COM-BRD-01)
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -37,5 +38,13 @@ public class ReviewQueryService {
 		return PageResponse.from(
 			reviewDetailRepository.findVisibleSummaries(reviewBoard.getId(), templeUuid, programUuid, pageOnly)
 				.map(ReviewSummaryResponse::from));
+	}
+
+	// 다건 조회: 내가 쓴 후기 목록 한 페이지. 자기 글이라 게시판 운영 여부와 열람 권한은 보지 않는다(내 글 목록과 같다). (COM-REV-07)
+	public PageResponse<MyReviewSummaryResponse> listMyReviews(Requester requester, Pageable pageable) {
+		PageRequest pageOnly = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+		return PageResponse.from(
+			reviewDetailRepository.findMySummaries(requester.accountUuid(), requester.accountType(), pageOnly)
+				.map(MyReviewSummaryResponse::from));
 	}
 }
