@@ -1,16 +1,19 @@
 package com.nirvana.community.domain.review.controller;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 
+import com.nirvana.community.domain.post.dto.UpdatePostResponse;
 import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSearchRequest;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewWrittenRequest;
 import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
+import com.nirvana.community.domain.review.dto.UpdateReviewRequest;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.PageResponse;
@@ -20,7 +23,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 // 후기 API의 Swagger 문서. 경로·요청 매핑은 ReviewController에 있다.
-@Tag(name = "후기", description = "사찰별·프로그램별 후기 목록 조회, 내가 쓴 후기 목록 조회, 예약별 후기 작성 여부 조회")
+@Tag(name = "후기", description = "사찰별·프로그램별 후기 목록 조회, 내가 쓴 후기 목록 조회, 예약별 후기 작성 여부 조회, 후기 수정")
 public interface ReviewControllerDocs {
 
 	@Operation(
@@ -51,4 +54,13 @@ public interface ReviewControllerDocs {
 	ApiResponse<List<ReviewWrittenResponse>> listWritten(
 		@Parameter(hidden = true) Requester requester,
 		@ParameterObject ReviewWrittenRequest request);
+
+	@Operation(
+		summary = "후기 수정",
+		description = "USER인 작성자 본인만 수정한다(남의 후기 403, 삭제된 후기 409, 후기가 아닌 글 404). "
+			+ "제목·본문·대표 이미지만 받고 규칙은 게시글 수정과 같다. 예약·사찰·프로그램은 바뀌지 않는다. (COM-REV-04)")
+	ApiResponse<UpdatePostResponse> update(
+		UUID postUuid,
+		@Parameter(hidden = true) Requester requester,
+		UpdateReviewRequest request);
 }

@@ -27,6 +27,7 @@ import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
 import com.nirvana.community.domain.review.service.ReviewQueryService;
+import com.nirvana.community.domain.review.service.ReviewService;
 import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.InternalAuthTestSupport;
 import com.nirvana.community.global.auth.Requester;
@@ -47,6 +48,8 @@ class ReviewControllerTest {
 
 	@MockitoBean
 	private ReviewQueryService reviewQueryService;
+	@MockitoBean
+	private ReviewService reviewService;
 
 	@Test
 	void 사찰과_프로그램을_모두_보내지_않으면_400_VALIDATION_FAILED와_details를_준다() throws Exception {
