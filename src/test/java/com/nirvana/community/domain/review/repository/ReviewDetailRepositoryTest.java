@@ -3,6 +3,7 @@ package com.nirvana.community.domain.review.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.config.JpaAuditingConfig;
 
-// 후기 목록 쿼리(posts + reviewDetails 조인)를 H2 메모리 DB로 확인한다. (COM-REV-06, COM-REV-07, COM-REV-10)
+// 후기 목록 쿼리(posts + reviewDetails 조인)를 H2 메모리 DB로 확인한다. (COM-REV-06, COM-REV-07, COM-REV-08, COM-REV-10)
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Import(JpaAuditingConfig.class)
 class ReviewDetailRepositoryTest {
@@ -208,6 +209,35 @@ class ReviewDetailRepositoryTest {
 			.containsExactly(thumbnail, null);
 		assertThat(page.getContent()).extracting(MyReviewSummaryRow::thumbnailUrl)
 			.containsExactly(thumbnailUrl, null);
+	}
+
+	@Test
+	void 작성_여부는_내가_쓴_후기의_예약만_주고_삭제_숨김도_쓴_것으로_본다() {
+		UUID mine = UUID.randomUUID();
+		UUID deletedMine = UUID.randomUUID();
+		UUID hiddenMine = UUID.randomUUID();
+		UUID others = UUID.randomUUID();
+		UUID notWritten = UUID.randomUUID();
+		savedReviewOf(AUTHOR, mine);
+		savedReviewOf(AUTHOR, deletedMine).delete(AUTHOR);
+		hide(savedReviewOf(AUTHOR, hiddenMine));
+		savedReviewOf(OTHER_AUTHOR, others);
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(reviewDetailRepository.findWrittenBookingUuids(
+			List.of(mine, deletedMine, hiddenMine, others, notWritten), AUTHOR.accountUuid(), AccountType.USER))
+			.containsExactlyInAnyOrder(mine, deletedMine, hiddenMine);
+		assertThat(reviewDetailRepository.findWrittenBookingUuids(
+			List.of(mine), AUTHOR.accountUuid(), AccountType.OPERATOR)).isEmpty();
+	}
+
+	private Post savedReviewOf(Requester author, UUID bookingUuid) {
+		Post post = entityManager.persist(
+			Post.create(REVIEW_TYPE_ID, null, author, "회원", "후기", "<p>글</p>", null, null, BASE));
+		entityManager.persist(ReviewDetail.create(post.getId(), bookingUuid, TEMPLE, PROGRAM));
+		entityManager.flush();
+		return post;
 	}
 
 	private Post savedReview(LocalDateTime publishedAt, UUID templeUuid, UUID programUuid) {
