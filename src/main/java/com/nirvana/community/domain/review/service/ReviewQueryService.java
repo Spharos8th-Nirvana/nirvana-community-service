@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.review.service;
 
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -13,6 +15,7 @@ import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
+import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
 import com.nirvana.community.domain.review.repository.ReviewDetailRepository;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.PageResponse;
@@ -46,5 +49,15 @@ public class ReviewQueryService {
 		return PageResponse.from(
 			reviewDetailRepository.findMySummaries(requester.accountUuid(), requester.accountType(), pageOnly)
 				.map(MyReviewSummaryResponse::from));
+	}
+
+	// 다건 조회: 예약별로 내가 후기를 썼는지. 요청한 순서대로, 같은 예약은 처음 나온 자리에 한 번만 준다. (COM-REV-08)
+	public List<ReviewWrittenResponse> listReviewWritten(Requester requester, List<UUID> bookingUuids) {
+		List<UUID> distinctBookingUuids = bookingUuids.stream().distinct().toList();
+		Set<UUID> written = Set.copyOf(reviewDetailRepository.findWrittenBookingUuids(distinctBookingUuids,
+			requester.accountUuid(), requester.accountType()));
+		return distinctBookingUuids.stream()
+			.map(bookingUuid -> new ReviewWrittenResponse(bookingUuid, written.contains(bookingUuid)))
+			.toList();
 	}
 }
