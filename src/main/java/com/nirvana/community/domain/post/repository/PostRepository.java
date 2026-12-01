@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -16,10 +17,17 @@ import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.entity.PostStatus;
 import com.nirvana.community.global.auth.AccountType;
 
+import jakarta.persistence.LockModeType;
+
 public interface PostRepository extends JpaRepository<Post, Long> {
 
 	// 단건 조회: 게시글 상세·수정·삭제에서 쓴다. 상태·숨김·삭제와 관계없이 읽는다. 누가 볼 수 있는지는 Post가 판단한다. (COM-PST-23, 4.5)
 	Optional<Post> findByUuid(UUID uuid);
+
+	// 단건 조회: 글 수정에서 쓴다. 같은 글의 수정이 겹치지 않게 행을 잠그고 읽어 본문과 이미지 연결을 함께 맞춘다. (COM-PST-31)
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select p from Post p where p.uuid = :uuid")
+	Optional<Post> findByUuidWithWriteLock(@Param("uuid") UUID uuid);
 
 	// 다건 조회: 게시판 글 목록에서 쓴다. 공개 상태이고 숨김·삭제되지 않은 글만 읽는다. (COM-PST-20, 4.5, COM-NFR-05)
 	// categoryId가 null이면 카테고리로 거르지 않는다. 정렬은 부르는 쪽이 Pageable로 넘긴다.

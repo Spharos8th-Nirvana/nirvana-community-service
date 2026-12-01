@@ -1,6 +1,11 @@
 package com.nirvana.community.domain.post.service;
 
 import java.net.URI;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.jsoup.Jsoup;
@@ -37,8 +42,9 @@ public class PostContentSanitizer {
 		.addProtocols("img", "src", ALLOWED_URL_PROTOCOLS);
 
 	// 미디어 서비스가 만드는 주소 뒷부분: media/{uuid}.{확장자}. 확장자는 미디어가 저장하는 세 가지뿐이다. (MED-UPL-03, MED-UPL-04)
-	private static final String MEDIA_PATH_PATTERN =
-		"media/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)";
+	private static final String MEDIA_UUID_GROUP = "mediaUuid";
+	private static final String MEDIA_PATH_PATTERN = "media/(?<" + MEDIA_UUID_GROUP + ">"
+		+ "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.(jpg|png|webp)";
 
 	private final Pattern allowedImageUrl;
 
@@ -56,6 +62,18 @@ public class PostContentSanitizer {
 		// 줄바꿈·들여쓰기를 덧붙이지 않고 쓴 모양 그대로 저장한다.
 		cleaned.outputSettings().prettyPrint(false);
 		return cleaned.body().html();
+	}
+
+	// 정제한 본문의 img에서 미디어 UUID를 본문 순서대로, 중복 없이 뽑는다. (COM-PST-30, COM-PST-31)
+	public List<UUID> extractMediaUuids(String sanitizedContent) {
+		Set<UUID> mediaUuids = new LinkedHashSet<>();
+		for (Element image : Jsoup.parseBodyFragment(sanitizedContent).select("img")) {
+			Matcher matcher = allowedImageUrl.matcher(image.attr("src"));
+			if (matcher.matches()) {
+				mediaUuids.add(UUID.fromString(matcher.group(MEDIA_UUID_GROUP)));
+			}
+		}
+		return List.copyOf(mediaUuids);
 	}
 
 	// 접두어 비교만 하면 cdn.nirvana.com.evil.com 같은 주소가 통과하므로 주소 전체를 정해진 모양과 맞춘다.

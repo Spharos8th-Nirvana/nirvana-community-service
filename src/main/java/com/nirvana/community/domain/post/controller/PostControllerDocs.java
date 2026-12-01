@@ -34,9 +34,10 @@ public interface PostControllerDocs {
 	@Operation(
 		summary = "게시글 작성",
 		description = "status는 DRAFT(임시저장) 또는 PUBLISHED(바로 공개)이고 보내지 않으면 PUBLISHED다. 제목과 본문은 필수다. "
-			+ "본문 HTML은 허용한 서식 태그만 남기고 저장한다(img는 지금 지워진다). "
+			+ "본문 HTML은 허용한 서식 태그만 남기고 저장한다. "
+			+ "img는 미디어 서비스 주소이고 내가 올려 업로드가 끝난 파일만 최대 50개까지 넣을 수 있으며, 이미지를 받지 않는 게시판은 400이다. "
 			+ "카테고리를 쓰는 게시판은 categoryUuid가 필수다. "
-			+ "(COM-PST-01, COM-PST-02, COM-PST-04, COM-PST-05)")
+			+ "(COM-PST-01, COM-PST-02, COM-PST-04, COM-PST-05, COM-PST-30)")
 	ResponseEntity<ApiResponse<CreatePostResponse>> create(
 		String boardCode,
 		@Parameter(hidden = true) Requester requester,
@@ -79,7 +80,8 @@ public interface PostControllerDocs {
 	@Operation(
 		summary = "게시글 수정",
 		description = "작성자 본인만 수정한다(ADMIN도 403). 제목·본문·카테고리를 모두 보내며 규칙은 작성과 같다. 삭제된 글은 409. "
-			+ "(COM-PST-08, COM-PST-15)")
+			+ "본문에서 뺀 이미지는 연결을 끊고, 새로 넣은 이미지만 미디어 서비스에 확인한다. "
+			+ "(COM-PST-08, COM-PST-15, COM-PST-31)")
 	ApiResponse<UpdatePostResponse> update(
 		UUID postUuid,
 		@Parameter(hidden = true) Requester requester,

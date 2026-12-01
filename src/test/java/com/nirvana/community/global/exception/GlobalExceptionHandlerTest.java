@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nirvana.community.global.response.ApiResponse;
+import com.nirvana.community.global.response.ErrorDetail;
 
 import io.micrometer.tracing.Tracer;
 
@@ -47,6 +50,26 @@ class GlobalExceptionHandlerTest {
 				  "success": false,
 				  "data": null,
 				  "error": { "code": "%s", "message": "%s", "traceId": null }
+				}
+				""".formatted(errorCode.getCode(), errorCode.getMessage()), JsonCompareMode.STRICT));
+	}
+
+	@Test
+	void BusinessException에_details가_있으면_error_details로_준다() throws Exception {
+		ErrorCode errorCode = ErrorCode.MEDIA_NOT_ATTACHABLE;
+
+		mockMvc.perform(get("/test/business-details"))
+			.andExpect(status().isBadRequest())
+			.andExpect(content().json("""
+				{
+				  "success": false,
+				  "data": null,
+				  "error": {
+				    "code": "%s",
+				    "message": "%s",
+				    "details": [ { "field": "a1b2", "reason": "MEDIA_NOT_OWNED" } ],
+				    "traceId": null
+				  }
 				}
 				""".formatted(errorCode.getCode(), errorCode.getMessage()), JsonCompareMode.STRICT));
 	}
@@ -85,6 +108,12 @@ class GlobalExceptionHandlerTest {
 		@GetMapping("/test/business")
 		ApiResponse<Void> business() {
 			throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR);
+		}
+
+		@GetMapping("/test/business-details")
+		ApiResponse<Void> businessWithDetails() {
+			throw new BusinessException(ErrorCode.MEDIA_NOT_ATTACHABLE,
+				List.of(new ErrorDetail("a1b2", "MEDIA_NOT_OWNED")));
 		}
 
 		@GetMapping("/test/unexpected")

@@ -90,6 +90,8 @@ springdoc:
 community:
   media:
     cdn-base-url: ${MEDIA_CDN_BASE_URL:http://localhost:4566/nirvana-media/}
+    # 본문 이미지를 글에 붙일 수 있는지 확인하는 미디어 서비스 주소. (COM-INT-04, MED-INT-01)
+    service-url: ${MEDIA_SERVICE_URL:http://localhost:8085}
 ---
 spring:
   config:
@@ -127,6 +129,8 @@ springdoc:
 community:
   media:
     cdn-base-url: ${MEDIA_CDN_BASE_URL:https://cdn.nirvana.com/}
+    # 서버 env 파일에 미디어 서비스 주소를 넣는다. 넣기 전에는 이미지가 있는 글 저장이 503이다. (COM-INT-04, MED-INT-01)
+    service-url: ${MEDIA_SERVICE_URL:http://localhost:8085}
 ---
 spring:
   config:
