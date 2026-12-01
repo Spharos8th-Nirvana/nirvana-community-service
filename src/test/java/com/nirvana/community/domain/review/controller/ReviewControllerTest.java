@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
+import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
 import com.nirvana.community.domain.review.service.ReviewQueryService;
 import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.InternalAuthTestSupport;
@@ -31,7 +33,7 @@ import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.config.JacksonTimeConfig;
 import com.nirvana.community.global.response.PageResponse;
 
-// 후기 목록 요청의 조건 검증, USER 확인, 응답 모양을 확인한다. Service는 가짜라 DB가 필요 없다. (COM-REV-06, COM-REV-07, COM-REV-10)
+// 후기 목록 요청의 조건 검증, USER 확인, 응답 모양을 확인한다. Service는 가짜라 DB가 필요 없다. (COM-REV-06, COM-REV-07, COM-REV-08, COM-REV-10)
 @WebMvcTest(controllers = ReviewController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import(JacksonTimeConfig.class)
 class ReviewControllerTest {
@@ -172,5 +174,82 @@ class ReviewControllerTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.content[0].thumbnailMediaUuid").value(thumbnail.toString()))
 			.andExpect(jsonPath("$.data.content[0].thumbnailUrl").value(thumbnailUrl));
+	}
+
+	@Test
+	void 작성_여부는_쉼표로_보낸_예약_UUID를_순서대로_Service에_넘긴다() throws Exception {
+		UUID first = UUID.randomUUID();
+		UUID second = UUID.randomUUID();
+		Requester user = new Requester(UUID.fromString(USER_UUID), AccountType.USER);
+		given(reviewQueryService.listReviewWritten(user, List.of(first, second))).willReturn(List.of(
+			new ReviewWrittenResponse(first, true), new ReviewWrittenResponse(second, false)));
+
+		mockMvc.perform(get("/api/v1/reviews/written").param("bookingUuids", first + "," + second)
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data[0].bookingUuid").value(first.toString()))
+			.andExpect(jsonPath("$.data[0].written").value(true))
+			.andExpect(jsonPath("$.data[1].bookingUuid").value(second.toString()))
+			.andExpect(jsonPath("$.data[1].written").value(false));
+	}
+
+	@Test
+	void 작성_여부에서_예약_UUID가_없으면_400_VALIDATION_FAILED와_details를_준다() throws Exception {
+		mockMvc.perform(get("/api/v1/reviews/written")
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.error.details[0].field").value("bookingUuids"))
+			.andExpect(jsonPath("$.error.details[0].reason").value("예약 UUID를 하나 이상 보내주세요."));
+		verifyNoInteractions(reviewQueryService);
+	}
+
+	@Test
+	void 작성_여부에서_예약_UUID가_50개를_넘으면_400_VALIDATION_FAILED와_details를_준다() throws Exception {
+		String bookingUuids = String.join(",",
+			Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+
+		mockMvc.perform(get("/api/v1/reviews/written").param("bookingUuids", bookingUuids)
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.error.details[0].field").value("bookingUuids"))
+			.andExpect(jsonPath("$.error.details[0].reason").value("예약 UUID는 한 번에 50개까지 보낼 수 있습니다."));
+		verifyNoInteractions(reviewQueryService);
+	}
+
+	@Test
+	void 작성_여부에서_50개는_받는다() throws Exception {
+		String bookingUuids = String.join(",",
+			Stream.generate(() -> UUID.randomUUID().toString()).limit(50).toList());
+		given(reviewQueryService.listReviewWritten(any(), any())).willReturn(List.of());
+
+		mockMvc.perform(get("/api/v1/reviews/written").param("bookingUuids", bookingUuids)
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	void 작성_여부에서_예약_UUID_형식이_틀리면_400_VALIDATION_FAILED() throws Exception {
+		mockMvc.perform(get("/api/v1/reviews/written").param("bookingUuids", UUID.randomUUID() + ",not-a-uuid")
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.error.details[0].field").value("bookingUuids"))
+			.andExpect(jsonPath("$.error.details[0].reason").value("형식이 올바르지 않습니다."));
+		verifyNoInteractions(reviewQueryService);
+	}
+
+	@Test
+	void 작성_여부는_로그인하지_않으면_401() throws Exception {
+		mockMvc.perform(get("/api/v1/reviews/written").param("bookingUuids", UUID.randomUUID().toString()))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+		verifyNoInteractions(reviewQueryService);
 	}
 }
