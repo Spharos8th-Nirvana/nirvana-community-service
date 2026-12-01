@@ -85,6 +85,11 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
+# 본문 img로 허용할 CDN 기본 주소. 미디어 서비스의 값과 같아야 한다. 로컬은 LocalStack 주소다. (MED-NFR-06)
+community:
+  media:
+    cdn-base-url: ${MEDIA_CDN_BASE_URL:http://localhost:4566/nirvana-media/}
 ---
 spring:
   config:
@@ -117,6 +122,11 @@ eureka:
 springdoc:
   api-docs:
     enabled: true
+
+# 서버 env 파일에 미디어 서비스의 MEDIA_CDN_BASE_URL과 같은 값을 넣는다. 기본값은 아직 없는 주소라 넣기 전에는 본문 이미지가 지워진다. (MED-NFR-06)
+community:
+  media:
+    cdn-base-url: ${MEDIA_CDN_BASE_URL:https://cdn.nirvana.com/}
 ---
 spring:
   config:
