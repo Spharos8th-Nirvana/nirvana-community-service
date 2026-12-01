@@ -46,6 +46,9 @@ dependencies {
     // 조회수 중복 방지 - Redis (같은 사람이 같은 글을 다시 열었는지 만료시간으로 기억, COM-LIK-11)
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'  // Spring Data Redis와 Lettuce 클라이언트
     // =========================================================================
+    // 이벤트 발행 - Kafka (아웃박스에 쌓인 MediaAttached를 media-lifecycle 토픽으로 보낸다. MED-INT-02)
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'      // spring-kafka와 Kafka 자동 설정 (KafkaTemplate)
+    // =========================================================================
     // 반복 코드 줄이기 - Lombok
     compileOnly 'org.projectlombok:lombok'                                   // 컴파일할 때 Lombok 애너테이션 사용
     annotationProcessor 'org.projectlombok:lombok'                           // 컴파일 중 Getter, Setter, Builder 등 생성
