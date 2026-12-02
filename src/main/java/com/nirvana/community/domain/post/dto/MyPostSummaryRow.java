@@ -17,6 +17,7 @@ public record MyPostSummaryRow(
 	Long typeId,
 	@Nullable Long categoryId,
 	@Nullable UUID thumbnailMediaUuid,
+	@Nullable String thumbnailUrl,
 	PostStatus status,
 	boolean hidden,
 	@Nullable LocalDateTime publishedAt

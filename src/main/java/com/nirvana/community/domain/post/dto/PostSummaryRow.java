@@ -13,6 +13,7 @@ public record PostSummaryRow(
 	String authorName,
 	@Nullable Long categoryId,
 	@Nullable UUID thumbnailMediaUuid,
+	@Nullable String thumbnailUrl,
 	LocalDateTime publishedAt
 ) {
 }
