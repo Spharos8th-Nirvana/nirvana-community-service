@@ -49,6 +49,7 @@ public interface PostControllerDocs {
 		description = "게시판의 공개 글을 조회한다. 로그인 없이 호출할 수 있다. "
 			+ "정렬은 sortBy로 고르며 LATEST(최신순, 기본)와 LIKES(좋아요순, 같으면 최신순)만 받는다. sort 값은 무시한다. "
 			+ "keyword(50자까지)를 주면 제목에 그 글자가 들어 있는 글만 주고, 앞뒤 공백은 자르며 공백뿐이면 전체 목록이다. "
+			+ "thumbnailUrl은 대표 이미지 주소이고 대표 이미지가 없으면 null이다. "
 			+ "(COM-PST-20, COM-PST-21)")
 	ApiResponse<PageResponse<PostSummaryResponse>> list(
 		String boardCode,
@@ -61,7 +62,8 @@ public interface PostControllerDocs {
 	@Operation(
 		summary = "내가 쓴 글 목록 조회",
 		description = "내가 쓴 글을 최근에 쓴 순으로 조회한다. 임시저장·숨김 글을 포함하고 삭제한 글은 뺀다. status를 주면 그 상태의 글만 준다. "
-			+ "(COM-PST-25)")
+			+ "thumbnailUrl은 대표 이미지 주소이고 대표 이미지가 없으면 null이다. "
+			+ "(COM-PST-25, COM-PST-21)")
 	ApiResponse<PageResponse<MyPostSummaryResponse>> listMine(
 		@Parameter(hidden = true) Requester requester,
 		@Nullable PostStatus status,
@@ -72,7 +74,8 @@ public interface PostControllerDocs {
 		description = "로그인 없이 호출할 수 있다. 임시저장·예약 글은 작성자 본인만 보고 그 외에는 404다. "
 			+ "숨김·삭제 글은 200에 viewable=false이고 나머지 값은 null이다. "
 			+ "공개 글을 열면 조회수를 모으고, 같은 사람(회원 UUID, 비회원 IP)이 15분 안에 다시 열면 세지 않는다. "
-			+ "(COM-PST-23, COM-PST-24, COM-LIK-10, COM-LIK-11)")
+			+ "thumbnailUrl은 대표 이미지 주소이고 대표 이미지가 없으면 null이다. "
+			+ "(COM-PST-23, COM-PST-32, COM-PST-24, COM-LIK-10, COM-LIK-11)")
 	ApiResponse<PostDetailResponse> get(
 		UUID postUuid,
 		@Parameter(hidden = true) @Nullable Requester requester,
