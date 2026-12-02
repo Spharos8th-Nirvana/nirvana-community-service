@@ -13,7 +13,7 @@
 | Gradle 프로젝트 | `nirvana-community-service` |
 | Java 패키지 | `com.nirvana.community` |
 | 시작 클래스 | `CommunityServiceApplication` |
-| `spring.application.name` | `community-service` → Config Repo `community-service*.yml` |
+| `spring.application.name` | `community-service` |
 
 ## 로컬 실행
 
@@ -21,7 +21,8 @@
 - macOS와 Linux: `./gradlew bootRun`
 - Windows PowerShell: `.\gradlew.bat bootRun`
 - Windows Git Bash: `./gradlew bootRun`
-- 기본 local 프로필은 Config Server 없이 시작하며 Swagger UI를 활성화합니다.
+- 기본 local 프로필은 Swagger UI를 활성화합니다.
+- 설정은 `application.yml`과 환경변수에서 받습니다. Config Server는 쓰지 않습니다. 서버(aws 프로필)는 서버의 env 파일에서 값을 받습니다.
 - 다른 프로필에서는 API 문서와 Swagger UI가 기본으로 비활성화됩니다.
 
 ### 로컬 DB
@@ -41,12 +42,6 @@ docker run -d --name community-mongo -p 127.0.0.1:27117:27017 -v community-mongo
 
 - MongoDB가 꺼져 있어도 앱은 시작됩니다. 집계 수는 0으로 나오고 경고 로그가 남습니다. `/actuator/health`는 MongoDB를 검사하지 않습니다(`management.health.mongodb.enabled: false`).
 - 테스트(`./gradlew build`)는 MongoDB 없이 통과합니다.
-
-### Config Server 사용
-
-- `SPRING_PROFILES_ACTIVE=config-server`로 설정합니다.
-- 로컬 Swagger UI도 함께 사용하려면 `local,config-server`로 설정합니다.
-- `CONFIG_SERVER_URL` 기본값은 `http://localhost:8888`입니다.
 
 ## 빌드·테스트
 

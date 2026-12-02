@@ -6,9 +6,6 @@ spring:
     name: community-service
   profiles:
     default: local
-  cloud:
-    config:
-      enabled: false
   # DDL 컬럼이 camelCase라 Entity 필드 이름을 그대로 테이블·컬럼 이름으로 쓴다. (기본값은 snake_case로 바꾼다)
   jpa:
     hibernate:
@@ -131,12 +128,3 @@ community:
     cdn-base-url: ${MEDIA_CDN_BASE_URL:https://cdn.nirvana.com/}
     # 서버 env 파일에 미디어 서비스 주소를 넣는다. 넣기 전에는 이미지가 있는 글 저장이 503이다. (COM-INT-04, MED-INT-01)
     service-url: ${MEDIA_SERVICE_URL:http://localhost:8085}
----
-spring:
-  config:
-    activate:
-      on-profile: config-server
-    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
-  cloud:
-    config:
-      enabled: true
