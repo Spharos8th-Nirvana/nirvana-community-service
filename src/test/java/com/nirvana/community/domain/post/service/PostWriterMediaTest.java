@@ -37,7 +37,7 @@ import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
-// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지 저장)을 확인한다.
+// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지·주소 저장)을 확인한다.
 // Repository는 가짜(Mock)다. (COM-PST-30, COM-PST-31, COM-PST-32)
 @ExtendWith(MockitoExtension.class)
 class PostWriterMediaTest {
@@ -124,6 +124,7 @@ class PostWriterMediaTest {
 		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED), ADDED, url(ADDED)));
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(ADDED);
+		assertThat(post.getThumbnailUrl()).isEqualTo(url(ADDED));
 	}
 
 	@Test
@@ -135,6 +136,7 @@ class PostWriterMediaTest {
 			new PostImages(List.of(KEPT), KEPT, url(KEPT)));
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(KEPT);
+		assertThat(post.getThumbnailUrl()).isEqualTo(url(KEPT));
 	}
 
 	@Test
@@ -145,6 +147,7 @@ class PostWriterMediaTest {
 		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED)));
 
 		assertThat(post.getThumbnailMediaUuid()).isNull();
+		assertThat(post.getThumbnailUrl()).isNull();
 	}
 
 	@Test
@@ -155,6 +158,7 @@ class PostWriterMediaTest {
 		update(new PostImages(List.of(KEPT, ADDED), ADDED, url(ADDED)), List.of());
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(ADDED);
+		assertThat(post.getThumbnailUrl()).isEqualTo(url(ADDED));
 	}
 
 	@Test
@@ -165,6 +169,7 @@ class PostWriterMediaTest {
 		update(new PostImages(List.of(KEPT)), List.of());
 
 		assertThat(post.getThumbnailMediaUuid()).isNull();
+		assertThat(post.getThumbnailUrl()).isNull();
 	}
 
 	@Test

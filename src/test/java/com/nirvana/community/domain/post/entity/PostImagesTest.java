@@ -3,7 +3,9 @@ package com.nirvana.community.domain.post.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -56,6 +58,35 @@ class PostImagesTest {
 	@Test
 	void 대표_이미지를_고르지_않으면_없다() {
 		assertThat(new PostImages(List.of(KEPT, ADDED), null, null).thumbnailMediaUuid()).isNull();
+	}
+
+	@Test
+	void 본문_이미지_주소에서_대표_이미지의_주소를_고른다() {
+		Map<UUID, String> imageUrls = new LinkedHashMap<>();
+		imageUrls.put(KEPT, url(KEPT));
+		imageUrls.put(ADDED, url(ADDED));
+
+		PostImages images = PostImages.of(imageUrls, ADDED);
+
+		assertThat(images.mediaUuids()).containsExactly(KEPT, ADDED);
+		assertThat(images.thumbnailMediaUuid()).isEqualTo(ADDED);
+		assertThat(images.thumbnailUrl()).isEqualTo(url(ADDED));
+	}
+
+	@Test
+	void 대표_이미지를_고르지_않으면_주소도_없다() {
+		PostImages images = PostImages.of(Map.of(KEPT, url(KEPT)), null);
+
+		assertThat(images.thumbnailMediaUuid()).isNull();
+		assertThat(images.thumbnailUrl()).isNull();
+	}
+
+	@Test
+	void 본문_이미지_주소에_없는_이미지를_대표로_고르면_거절한다() {
+		assertThatThrownBy(() -> PostImages.of(Map.of(KEPT, url(KEPT)), ADDED))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_THUMBNAIL);
 	}
 
 	@Test

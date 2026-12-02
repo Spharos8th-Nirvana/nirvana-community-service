@@ -2,6 +2,7 @@ package com.nirvana.community.domain.post.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.util.UUID;
 
@@ -173,6 +174,19 @@ class PostContentSanitizerTest {
 
 		assertThat(sanitizer.extractImageUrls(content).keySet())
 			.containsExactly(UUID.fromString(otherUuid), UUID.fromString(MEDIA_UUID));
+	}
+
+	@Test
+	void 미디어_UUID마다_본문_img의_주소를_그대로_준다() {
+		String otherUuid = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+		String otherImageUrl = CDN_BASE_URL + "media/" + otherUuid + ".webp";
+		String content = sanitizer.sanitize("<p>사진</p>"
+			+ "<img src=\"" + CDN_IMAGE_URL + "\">"
+			+ "<img src=\"" + otherImageUrl + "\">");
+
+		assertThat(sanitizer.extractImageUrls(content)).containsExactly(
+			entry(UUID.fromString(MEDIA_UUID), CDN_IMAGE_URL),
+			entry(UUID.fromString(otherUuid), otherImageUrl));
 	}
 
 	@Test
