@@ -78,6 +78,10 @@ public class Post extends BaseTimeEntity {
 	@Column(length = 36)
 	private UUID thumbnailMediaUuid;
 
+	// 대표 이미지 주소. 본문 img src 그대로이고 thumbnailMediaUuid와 항상 짝이다. (COM-PST-21, COM-PST-32)
+	@Column(length = 500)
+	private String thumbnailUrl;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private PostStatus status;
@@ -98,7 +102,8 @@ public class Post extends BaseTimeEntity {
 	private AccountType updateByType;
 
 	private Post(Long typeId, @Nullable Long categoryId, Requester author, String authorName, String title,
-		String content, @Nullable UUID thumbnailMediaUuid, PostStatus status, @Nullable LocalDateTime publishedAt) {
+		String content, @Nullable UUID thumbnailMediaUuid, @Nullable String thumbnailUrl, PostStatus status,
+		@Nullable LocalDateTime publishedAt) {
 		this.uuid = UUID.randomUUID();
 		this.typeId = typeId;
 		this.categoryId = categoryId;
@@ -108,6 +113,7 @@ public class Post extends BaseTimeEntity {
 		this.title = title;
 		this.content = content;
 		this.thumbnailMediaUuid = thumbnailMediaUuid;
+		this.thumbnailUrl = thumbnailUrl;
 		this.status = status;
 		this.scheduledAt = publishedAt;
 		this.hidden = false;
@@ -116,16 +122,17 @@ public class Post extends BaseTimeEntity {
 
 	// 바로 공개되는 플랫폼 글을 만든다. 작성자는 요청자다. (COM-PST-01, COM-BRD-02)
 	public static Post create(Long typeId, @Nullable Long categoryId, Requester author, String authorName,
-		String title, String content, @Nullable UUID thumbnailMediaUuid, LocalDateTime publishedAt) {
-		return new Post(typeId, categoryId, author, authorName, title, content, thumbnailMediaUuid,
+		String title, String content, @Nullable UUID thumbnailMediaUuid, @Nullable String thumbnailUrl,
+		LocalDateTime publishedAt) {
+		return new Post(typeId, categoryId, author, authorName, title, content, thumbnailMediaUuid, thumbnailUrl,
 			PostStatus.PUBLISHED, publishedAt);
 	}
 
 	// 임시저장 글을 만든다. 아직 공개되지 않아 공개 시각(scheduledAt)은 비워 둔다. 작성자 본인만 본다. (COM-PST-05, 4.5)
 	public static Post createDraft(Long typeId, @Nullable Long categoryId, Requester author, String authorName,
-		String title, String content, @Nullable UUID thumbnailMediaUuid) {
-		return new Post(typeId, categoryId, author, authorName, title, content, thumbnailMediaUuid, PostStatus.DRAFT,
-			null);
+		String title, String content, @Nullable UUID thumbnailMediaUuid, @Nullable String thumbnailUrl) {
+		return new Post(typeId, categoryId, author, authorName, title, content, thumbnailMediaUuid, thumbnailUrl,
+			PostStatus.DRAFT, null);
 	}
 
 	// 수정할 수 있는 요청자인지 확인한다. 작성자 본인만 수정하고 ADMIN도 남의 글은 수정하지 않는다(COM-BRD-04).
@@ -142,12 +149,13 @@ public class Post extends BaseTimeEntity {
 	// 제목·본문·카테고리·대표 이미지를 바꾸고 수정한 사람의 구분을 남긴다. 수정 시각은 Auditing이 갱신한다. (COM-PST-08)
 	// 본문은 정제한 HTML, categoryId는 게시판 규칙으로 확인한 값이어야 한다(COM-PST-02, COM-PST-04).
 	public void update(Requester editor, String title, String content, @Nullable Long categoryId,
-		@Nullable UUID thumbnailMediaUuid) {
+		@Nullable UUID thumbnailMediaUuid, @Nullable String thumbnailUrl) {
 		validateUpdatableBy(editor);
 		this.title = title;
 		this.content = content;
 		this.categoryId = categoryId;
 		this.thumbnailMediaUuid = thumbnailMediaUuid;
+		this.thumbnailUrl = thumbnailUrl;
 		this.updateByType = editor.accountType();
 	}
 

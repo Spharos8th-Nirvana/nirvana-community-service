@@ -180,7 +180,7 @@ class PostServiceMediaTest {
 			new CreatePostRequest("제목", imagesHtml(KEPT, ADDED), null, ADDED, PostStatus.PUBLISHED));
 
 		verify(postWriter).create(any(), any(), any(), any(), any(), any(), any(),
-			eq(new PostImages(List.of(KEPT, ADDED), ADDED)));
+			eq(new PostImages(List.of(KEPT, ADDED), ADDED, CDN_BASE_URL + "media/" + ADDED + ".png")));
 	}
 
 	@Test
@@ -232,7 +232,7 @@ class PostServiceMediaTest {
 	}
 
 	private static Post savedPost() {
-		return Post.createDraft(1L, null, USER, "회원", "제목", "<p>글</p>", null);
+		return Post.createDraft(1L, null, USER, "회원", "제목", "<p>글</p>", null, null);
 	}
 
 	@SuppressWarnings("unchecked")

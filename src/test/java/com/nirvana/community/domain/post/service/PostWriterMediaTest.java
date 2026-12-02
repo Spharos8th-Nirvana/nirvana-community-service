@@ -121,7 +121,7 @@ class PostWriterMediaTest {
 		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
 		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
 
-		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED), ADDED));
+		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED), ADDED, url(ADDED)));
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(ADDED);
 	}
@@ -132,7 +132,7 @@ class PostWriterMediaTest {
 		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
 
 		Post post = postWriter.create("COMMUNITY", USER, "회원", "제목", "<p>글</p>", null, PostStatus.DRAFT,
-			new PostImages(List.of(KEPT), KEPT));
+			new PostImages(List.of(KEPT), KEPT, url(KEPT)));
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(KEPT);
 	}
@@ -152,7 +152,7 @@ class PostWriterMediaTest {
 		Post post = givenEditablePost(KEPT);
 		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, ADDED));
 
-		update(new PostImages(List.of(KEPT, ADDED), ADDED), List.of());
+		update(new PostImages(List.of(KEPT, ADDED), ADDED, url(ADDED)), List.of());
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(ADDED);
 	}
@@ -208,7 +208,7 @@ class PostWriterMediaTest {
 
 	private Post givenEditablePost(UUID thumbnailMediaUuid, boolean allowImage) {
 		Post post = withId(Post.create(BOARD_ID, null, USER, "회원", "제목", "<p>글</p>", thumbnailMediaUuid,
-			LocalDateTime.now()));
+			thumbnailMediaUuid == null ? null : url(thumbnailMediaUuid), LocalDateTime.now()));
 		given(postRepository.findByUuidWithWriteLock(any())).willReturn(Optional.of(post));
 		given(boardReader.getActiveBoardTypeById(BOARD_ID)).willReturn(board("COMMUNITY", allowImage));
 		return post;
@@ -220,6 +220,10 @@ class PostWriterMediaTest {
 		verify(postMediaRepository).saveAll(saved.capture());
 		assertThat(saved.getValue()).allSatisfy(link -> assertThat(link.getPostId()).isEqualTo(POST_ID));
 		return saved.getValue().stream().map(PostMedia::getMediaUuid).toList();
+	}
+
+	private static String url(UUID mediaUuid) {
+		return "https://cdn.nirvana.com/media/" + mediaUuid + ".png";
 	}
 
 	private static Post withId(Post post) {

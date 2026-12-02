@@ -171,7 +171,7 @@ class PostContentSanitizerTest {
 			+ "<img src=\"" + CDN_IMAGE_URL + "\">"
 			+ "<img src=\"" + CDN_BASE_URL + "media/" + otherUuid + ".jpg\">");
 
-		assertThat(sanitizer.extractMediaUuids(content))
+		assertThat(sanitizer.extractImageUrls(content).keySet())
 			.containsExactly(UUID.fromString(otherUuid), UUID.fromString(MEDIA_UUID));
 	}
 
@@ -179,11 +179,11 @@ class PostContentSanitizerTest {
 	void 허용하지_않은_주소의_이미지는_뽑지_않는다() {
 		String content = "<p>사진</p><img src=\"https://evil.com/media/" + MEDIA_UUID + ".png\">";
 
-		assertThat(sanitizer.extractMediaUuids(content)).isEmpty();
+		assertThat(sanitizer.extractImageUrls(content)).isEmpty();
 	}
 
 	@Test
 	void 이미지가_없는_본문은_빈_목록이다() {
-		assertThat(sanitizer.extractMediaUuids(sanitizer.sanitize("<p>글만</p>"))).isEmpty();
+		assertThat(sanitizer.extractImageUrls(sanitizer.sanitize("<p>글만</p>"))).isEmpty();
 	}
 }

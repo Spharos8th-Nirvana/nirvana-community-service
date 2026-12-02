@@ -71,6 +71,6 @@ class PostMediaRepositoryTest {
 
 	private Post savedPost() {
 		return entityManager.persistFlushFind(
-			Post.create(1L, null, USER, "회원", "제목", "<p>글</p>", null, LocalDateTime.now()));
+			Post.create(1L, null, USER, "회원", "제목", "<p>글</p>", null, null, LocalDateTime.now()));
 	}
 }

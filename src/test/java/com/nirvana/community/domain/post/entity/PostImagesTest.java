@@ -48,19 +48,19 @@ class PostImagesTest {
 
 	@Test
 	void 대표_이미지는_본문_이미지_중_하나를_고를_수_있다() {
-		PostImages images = new PostImages(List.of(KEPT, ADDED), ADDED);
+		PostImages images = new PostImages(List.of(KEPT, ADDED), ADDED, url(ADDED));
 
 		assertThat(images.thumbnailMediaUuid()).isEqualTo(ADDED);
 	}
 
 	@Test
 	void 대표_이미지를_고르지_않으면_없다() {
-		assertThat(new PostImages(List.of(KEPT, ADDED), null).thumbnailMediaUuid()).isNull();
+		assertThat(new PostImages(List.of(KEPT, ADDED), null, null).thumbnailMediaUuid()).isNull();
 	}
 
 	@Test
 	void 본문에_없는_이미지는_대표_이미지로_고를_수_없다() {
-		assertThatThrownBy(() -> new PostImages(List.of(KEPT, ADDED), REMOVED))
+		assertThatThrownBy(() -> new PostImages(List.of(KEPT, ADDED), REMOVED, url(REMOVED)))
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_THUMBNAIL);
@@ -68,10 +68,14 @@ class PostImagesTest {
 
 	@Test
 	void 이미지가_없는_글은_대표_이미지를_고를_수_없다() {
-		assertThatThrownBy(() -> new PostImages(List.of(), KEPT))
+		assertThatThrownBy(() -> new PostImages(List.of(), KEPT, url(KEPT)))
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_THUMBNAIL);
+	}
+
+	private static String url(UUID mediaUuid) {
+		return "https://cdn.nirvana.com/media/" + mediaUuid + ".png";
 	}
 
 	private static List<UUID> uuids(int count) {

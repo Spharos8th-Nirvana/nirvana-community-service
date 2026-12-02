@@ -1,9 +1,8 @@
 package com.nirvana.community.domain.post.service;
 
 import java.net.URI;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,16 +63,17 @@ public class PostContentSanitizer {
 		return cleaned.body().html();
 	}
 
-	// 정제한 본문의 img에서 미디어 UUID를 본문 순서대로, 중복 없이 뽑는다. (COM-PST-30, COM-PST-31)
-	public List<UUID> extractMediaUuids(String sanitizedContent) {
-		Set<UUID> mediaUuids = new LinkedHashSet<>();
+	// 정제한 본문의 img에서 미디어 UUID와 그 주소(src)를 본문 순서대로, 중복 없이 뽑는다. (COM-PST-30, COM-PST-31, COM-PST-21)
+	public Map<UUID, String> extractImageUrls(String sanitizedContent) {
+		Map<UUID, String> imageUrls = new LinkedHashMap<>();
 		for (Element image : Jsoup.parseBodyFragment(sanitizedContent).select("img")) {
-			Matcher matcher = allowedImageUrl.matcher(image.attr("src"));
+			String src = image.attr("src");
+			Matcher matcher = allowedImageUrl.matcher(src);
 			if (matcher.matches()) {
-				mediaUuids.add(UUID.fromString(matcher.group(MEDIA_UUID_GROUP)));
+				imageUrls.putIfAbsent(UUID.fromString(matcher.group(MEDIA_UUID_GROUP)), src);
 			}
 		}
-		return List.copyOf(mediaUuids);
+		return imageUrls;
 	}
 
 	// 접두어 비교만 하면 cdn.nirvana.com.evil.com 같은 주소가 통과하므로 주소 전체를 정해진 모양과 맞춘다.
