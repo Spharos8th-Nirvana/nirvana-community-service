@@ -10,6 +10,7 @@ public record MyReviewSummaryRow(
 	UUID postUuid,
 	String title,
 	@Nullable UUID thumbnailMediaUuid,
+	@Nullable String thumbnailUrl,
 	LocalDateTime createdAt,
 	boolean hidden,
 	UUID bookingUuid,

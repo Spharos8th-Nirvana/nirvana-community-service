@@ -138,7 +138,7 @@ class ReviewControllerTest {
 		Requester user = new Requester(UUID.fromString(USER_UUID), AccountType.USER);
 		UUID postUuid = UUID.randomUUID();
 		UUID bookingUuid = UUID.randomUUID();
-		MyReviewSummaryResponse review = new MyReviewSummaryResponse(postUuid, "좋았어요", null,
+		MyReviewSummaryResponse review = new MyReviewSummaryResponse(postUuid, "좋았어요", null, null,
 			LocalDateTime.of(2026, 11, 27, 5, 40), true, bookingUuid, TEMPLE, PROGRAM);
 		given(reviewQueryService.listMyReviews(eq(user), any()))
 			.willReturn(new PageResponse<>(List.of(review), 0, 20, 1, 1));

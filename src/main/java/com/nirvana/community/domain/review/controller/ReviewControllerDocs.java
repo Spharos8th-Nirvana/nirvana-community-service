@@ -33,7 +33,8 @@ public interface ReviewControllerDocs {
 	@Operation(
 		summary = "내가 쓴 후기 목록 조회",
 		description = "USER만 호출할 수 있다(로그인하지 않으면 401, USER가 아니면 403). 내가 쓴 후기를 작성 시각 최신순으로 준다. "
-			+ "삭제한 후기는 빼고, 관리자가 숨긴 후기는 hidden=true로 준다. sort 값은 무시한다. (COM-REV-07, COM-REV-10)")
+			+ "삭제한 후기는 빼고, 관리자가 숨긴 후기는 hidden=true로 준다. sort 값은 무시한다. "
+			+ "thumbnailUrl은 대표 이미지 주소이고 대표 이미지가 없으면 null이다. (COM-REV-07, COM-REV-10, COM-PST-21)")
 	ApiResponse<PageResponse<MyReviewSummaryResponse>> listMine(
 		@Parameter(hidden = true) Requester requester,
 		@ParameterObject Pageable pageable);

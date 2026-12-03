@@ -40,7 +40,8 @@ public interface ReviewDetailRepository extends JpaRepository<ReviewDetail, Long
 	// reviewDetails 행이 있는 글이 후기라서 게시판으로 거르지 않는다. 정렬이 고정돼 있어 Pageable에는 page, size만 넘긴다.
 	@Query("""
 		select new com.nirvana.community.domain.review.dto.MyReviewSummaryRow(
-			p.uuid, p.title, p.thumbnailMediaUuid, p.createdAt, p.hidden, r.bookingUuid, r.templeUuid, r.programUuid)
+			p.uuid, p.title, p.thumbnailMediaUuid, p.thumbnailUrl, p.createdAt, p.hidden, r.bookingUuid,
+			r.templeUuid, r.programUuid)
 		from Post p
 			join ReviewDetail r on r.postId = p.id
 		where p.authorUuid = :authorUuid
