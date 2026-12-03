@@ -65,7 +65,7 @@ class ReviewControllerTest {
 	@Test
 	void 로그인_없이_사찰로_조회하면_항목에_사찰_프로그램_UUID와_Z가_붙은_공개_시각을_준다() throws Exception {
 		UUID postUuid = UUID.randomUUID();
-		ReviewSummaryResponse review = new ReviewSummaryResponse(postUuid, "좋았어요", "회원", null,
+		ReviewSummaryResponse review = new ReviewSummaryResponse(postUuid, "좋았어요", "회원", null, null,
 			LocalDateTime.of(2026, 11, 27, 5, 40), TEMPLE, PROGRAM);
 		given(reviewQueryService.listVisibleReviews(eq(TEMPLE), isNull(), isNull(), any()))
 			.willReturn(new PageResponse<>(List.of(review), 0, 20, 1, 1));

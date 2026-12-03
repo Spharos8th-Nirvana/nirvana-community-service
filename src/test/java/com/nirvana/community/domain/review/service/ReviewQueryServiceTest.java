@@ -55,7 +55,7 @@ class ReviewQueryServiceTest {
 	@Test
 	void 열람할_수_있으면_REVIEW_게시판의_후기를_클라이언트_정렬_없이_읽는다() {
 		givenReviewBoard();
-		ReviewSummaryRow row = new ReviewSummaryRow(UUID.randomUUID(), "후기", "회원", null, LocalDateTime.now(),
+		ReviewSummaryRow row = new ReviewSummaryRow(UUID.randomUUID(), "후기", "회원", null, null, LocalDateTime.now(),
 			TEMPLE, PROGRAM);
 		given(reviewDetailRepository.findVisibleSummaries(eq(REVIEW_TYPE_ID), eq(TEMPLE), eq(null), any()))
 			.willReturn(new PageImpl<>(List.of(row), PageRequest.of(1, 10), 11));

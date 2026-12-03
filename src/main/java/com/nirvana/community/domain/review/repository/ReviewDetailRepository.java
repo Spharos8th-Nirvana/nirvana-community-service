@@ -18,7 +18,8 @@ public interface ReviewDetailRepository extends JpaRepository<ReviewDetail, Long
 	// null인 조건은 거르지 않는다. 정렬은 쿼리에 고정돼 있어 Pageable에는 page, size만 담아 넘긴다.
 	@Query("""
 		select new com.nirvana.community.domain.review.dto.ReviewSummaryRow(
-			p.uuid, p.title, p.authorName, p.thumbnailMediaUuid, p.scheduledAt, r.templeUuid, r.programUuid)
+			p.uuid, p.title, p.authorName, p.thumbnailMediaUuid, p.thumbnailUrl, p.scheduledAt, r.templeUuid,
+			r.programUuid)
 		from Post p
 			join ReviewDetail r on r.postId = p.id
 		where p.typeId = :typeId

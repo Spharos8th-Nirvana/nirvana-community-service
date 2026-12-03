@@ -11,6 +11,7 @@ public record ReviewSummaryRow(
 	String title,
 	String authorName,
 	@Nullable UUID thumbnailMediaUuid,
+	@Nullable String thumbnailUrl,
 	LocalDateTime publishedAt,
 	UUID templeUuid,
 	UUID programUuid

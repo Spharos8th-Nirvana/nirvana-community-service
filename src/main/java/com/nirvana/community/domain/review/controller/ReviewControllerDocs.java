@@ -22,7 +22,8 @@ public interface ReviewControllerDocs {
 		summary = "사찰별·프로그램별 후기 목록 조회",
 		description = "로그인 없이 호출할 수 있다. templeUuid, programUuid 중 하나는 필수이고 둘 다 없으면 400이다. "
 			+ "둘 다 주면 둘 다 맞는 후기만 준다. 공개된 후기만 공개 시각 최신순으로 주며 sort 값은 무시한다. "
-			+ "(COM-REV-06, COM-REV-10)")
+			+ "thumbnailUrl은 대표 이미지 주소이고 대표 이미지가 없으면 null이다. "
+			+ "(COM-REV-06, COM-REV-10, COM-PST-21)")
 	ApiResponse<PageResponse<ReviewSummaryResponse>> list(
 		@Parameter(hidden = true) @Nullable Requester requester,
 		@ParameterObject ReviewSearchRequest search,
