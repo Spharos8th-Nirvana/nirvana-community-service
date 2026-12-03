@@ -152,6 +152,25 @@ class ReviewControllerTest {
 			.andExpect(jsonPath("$.data.content[0].hidden").value(true))
 			.andExpect(jsonPath("$.data.content[0].bookingUuid").value(bookingUuid.toString()))
 			.andExpect(jsonPath("$.data.content[0].templeUuid").value(TEMPLE.toString()))
-			.andExpect(jsonPath("$.data.content[0].programUuid").value(PROGRAM.toString()));
+			.andExpect(jsonPath("$.data.content[0].programUuid").value(PROGRAM.toString()))
+			.andExpect(jsonPath("$.data.content[0].thumbnailUrl").value(nullValue()));
+	}
+
+	@Test
+	void 내_후기_목록은_대표_이미지가_있으면_대표_이미지_주소를_준다() throws Exception {
+		Requester user = new Requester(UUID.fromString(USER_UUID), AccountType.USER);
+		UUID thumbnail = UUID.randomUUID();
+		String thumbnailUrl = "https://cdn.nirvana.com/media/" + thumbnail + ".webp";
+		MyReviewSummaryResponse review = new MyReviewSummaryResponse(UUID.randomUUID(), "좋았어요", thumbnail,
+			thumbnailUrl, LocalDateTime.of(2026, 11, 27, 5, 40), false, UUID.randomUUID(), TEMPLE, PROGRAM);
+		given(reviewQueryService.listMyReviews(eq(user), any()))
+			.willReturn(new PageResponse<>(List.of(review), 0, 20, 1, 1));
+
+		mockMvc.perform(get("/api/v1/reviews/me")
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.content[0].thumbnailMediaUuid").value(thumbnail.toString()))
+			.andExpect(jsonPath("$.data.content[0].thumbnailUrl").value(thumbnailUrl));
 	}
 }

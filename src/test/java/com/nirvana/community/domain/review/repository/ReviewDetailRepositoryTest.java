@@ -191,6 +191,25 @@ class ReviewDetailRepositoryTest {
 			.containsExactly(second.getUuid(), first.getUuid());
 	}
 
+	@Test
+	void 내_후기는_대표_이미지가_있으면_주소를_읽고_없으면_null이다() {
+		UUID thumbnail = UUID.randomUUID();
+		String thumbnailUrl = "https://cdn.nirvana.com/media/" + thumbnail + ".webp";
+		Post withoutThumbnail = savedReview(BASE, TEMPLE, PROGRAM);
+		Post withThumbnail = savedReview(BASE, TEMPLE, PROGRAM, thumbnail, thumbnailUrl);
+		changeCreatedAt(withoutThumbnail, BASE);
+		changeCreatedAt(withThumbnail, BASE.plusDays(1));
+		entityManager.clear();
+
+		Page<MyReviewSummaryRow> page = reviewDetailRepository.findMySummaries(AUTHOR.accountUuid(),
+			AccountType.USER, FIRST_PAGE);
+
+		assertThat(page.getContent()).extracting(MyReviewSummaryRow::thumbnailMediaUuid)
+			.containsExactly(thumbnail, null);
+		assertThat(page.getContent()).extracting(MyReviewSummaryRow::thumbnailUrl)
+			.containsExactly(thumbnailUrl, null);
+	}
+
 	private Post savedReview(LocalDateTime publishedAt, UUID templeUuid, UUID programUuid) {
 		return savedReview(publishedAt, templeUuid, programUuid, null, null);
 	}
