@@ -102,6 +102,12 @@ spring:
   # MongoDB(Atlas)는 나중에 연결. 지금은 연결 실패를 2초 만에 끝내도록만 둔다
   mongodb:
     uri: ${MONGO_URI:mongodb://localhost:27017/nirvana_community?serverSelectionTimeoutMS=2000}
+  # 조회수 중복 방지용 Redis. 서버 env 파일(community.env)의 REDIS_HOST·REDIS_PASSWORD를 쓴다.
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: none   # 서버 DB 는 DDL 로 이미 만들어 둠
