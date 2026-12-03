@@ -42,6 +42,7 @@ public class AdminBoardCategoryController {
 	@Operation(
 		summary = "관리용 카테고리 목록 조회",
 		description = "보관된 카테고리까지 포함해 sortOrder 오름차순으로 조회한다. 응답의 active로 사용 여부를 구분한다. "
+			+ "postCount는 카테고리별 공개 글 수(숨김·삭제·임시저장·예약 제외, 보관 카테고리 포함)다. "
 			+ "게시판이 없으면 404. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401. (COM-BRD-33)")
 	@GetMapping("/boards/{boardCode}/categories")
 	public ApiResponse<List<AdminBoardCategoryResponse>> getCategories(@PathVariable String boardCode) {
@@ -50,7 +51,7 @@ public class AdminBoardCategoryController {
 
 	@Operation(
 		summary = "카테고리 등록",
-		description = "게시판에 카테고리를 등록한다. 성공하면 201. "
+		description = "게시판에 카테고리를 등록한다. 성공하면 201, 응답의 postCount는 0. "
 			+ "같은 게시판에 같은 이름이 있으면 409, 게시판이 없으면 404. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401. (COM-BRD-21)")
 	@PostMapping("/boards/{boardCode}/categories")
 	public ResponseEntity<ApiResponse<AdminBoardCategoryResponse>> create(
@@ -63,7 +64,7 @@ public class AdminBoardCategoryController {
 
 	@Operation(
 		summary = "카테고리 수정",
-		description = "카테고리의 이름과 순서만 바꾼다. 다른 게시판으로 옮길 수 없다. "
+		description = "카테고리의 이름과 순서만 바꾼다. 다른 게시판으로 옮길 수 없다. 응답의 postCount는 이 카테고리의 공개 글 수. "
 			+ "같은 게시판의 다른 카테고리와 이름이 겹치면 409, 카테고리가 없으면 404. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401. (COM-BRD-21)")
 	@PatchMapping("/categories/{categoryUuid}")
 	public ApiResponse<AdminBoardCategoryResponse> update(
