@@ -37,7 +37,7 @@ import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
-// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지 저장)을 확인한다.
+// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지·주소 저장)을 확인한다.
 // Repository는 가짜(Mock)다. (COM-PST-30, COM-PST-31, COM-PST-32)
 @ExtendWith(MockitoExtension.class)
 class PostWriterMediaTest {
@@ -121,9 +121,10 @@ class PostWriterMediaTest {
 		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
 		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
 
-		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED), ADDED));
+		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED), ADDED, url(ADDED)));
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(ADDED);
+		assertThat(post.getThumbnailUrl()).isEqualTo(url(ADDED));
 	}
 
 	@Test
@@ -132,9 +133,10 @@ class PostWriterMediaTest {
 		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
 
 		Post post = postWriter.create("COMMUNITY", USER, "회원", "제목", "<p>글</p>", null, PostStatus.DRAFT,
-			new PostImages(List.of(KEPT), KEPT));
+			new PostImages(List.of(KEPT), KEPT, url(KEPT)));
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(KEPT);
+		assertThat(post.getThumbnailUrl()).isEqualTo(url(KEPT));
 	}
 
 	@Test
@@ -145,6 +147,7 @@ class PostWriterMediaTest {
 		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED)));
 
 		assertThat(post.getThumbnailMediaUuid()).isNull();
+		assertThat(post.getThumbnailUrl()).isNull();
 	}
 
 	@Test
@@ -152,9 +155,10 @@ class PostWriterMediaTest {
 		Post post = givenEditablePost(KEPT);
 		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, ADDED));
 
-		update(new PostImages(List.of(KEPT, ADDED), ADDED), List.of());
+		update(new PostImages(List.of(KEPT, ADDED), ADDED, url(ADDED)), List.of());
 
 		assertThat(post.getThumbnailMediaUuid()).isEqualTo(ADDED);
+		assertThat(post.getThumbnailUrl()).isEqualTo(url(ADDED));
 	}
 
 	@Test
@@ -165,6 +169,7 @@ class PostWriterMediaTest {
 		update(new PostImages(List.of(KEPT)), List.of());
 
 		assertThat(post.getThumbnailMediaUuid()).isNull();
+		assertThat(post.getThumbnailUrl()).isNull();
 	}
 
 	@Test
@@ -208,7 +213,7 @@ class PostWriterMediaTest {
 
 	private Post givenEditablePost(UUID thumbnailMediaUuid, boolean allowImage) {
 		Post post = withId(Post.create(BOARD_ID, null, USER, "회원", "제목", "<p>글</p>", thumbnailMediaUuid,
-			LocalDateTime.now()));
+			thumbnailMediaUuid == null ? null : url(thumbnailMediaUuid), LocalDateTime.now()));
 		given(postRepository.findByUuidWithWriteLock(any())).willReturn(Optional.of(post));
 		given(boardReader.getActiveBoardTypeById(BOARD_ID)).willReturn(board("COMMUNITY", allowImage));
 		return post;
@@ -220,6 +225,10 @@ class PostWriterMediaTest {
 		verify(postMediaRepository).saveAll(saved.capture());
 		assertThat(saved.getValue()).allSatisfy(link -> assertThat(link.getPostId()).isEqualTo(POST_ID));
 		return saved.getValue().stream().map(PostMedia::getMediaUuid).toList();
+	}
+
+	private static String url(UUID mediaUuid) {
+		return "https://cdn.nirvana.com/media/" + mediaUuid + ".png";
 	}
 
 	private static Post withId(Post post) {

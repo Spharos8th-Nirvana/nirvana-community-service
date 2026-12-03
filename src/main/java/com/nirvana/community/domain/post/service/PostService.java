@@ -59,8 +59,7 @@ public class PostService {
 	// 작성자 이름은 나중에 Member·Temple 원격 호출로 바뀐다. 그동안 DB 커넥션을 붙잡지 않도록 트랜잭션 전에 구한다.
 	public CreatePostResponse create(Requester requester, String boardCode, CreatePostRequest request) {
 		String content = postContentSanitizer.sanitize(request.content());
-		PostImages images = new PostImages(postContentSanitizer.extractMediaUuids(content),
-			request.thumbnailMediaUuid());
+		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
 		String authorName = authorNameProvider.getAuthorName(requester);
 		validateAttachable(requester, images.mediaUuids());
 		Post post = postWriter.create(boardCode, requester, authorName, request.title(), content,
@@ -73,8 +72,7 @@ public class PostService {
 	// (COM-PST-08, COM-PST-04, COM-PST-31, COM-PST-32, MED-GET-05)
 	public UpdatePostResponse update(Requester requester, UUID postUuid, UpdatePostRequest request) {
 		String content = postContentSanitizer.sanitize(request.content());
-		PostImages images = new PostImages(postContentSanitizer.extractMediaUuids(content),
-			request.thumbnailMediaUuid());
+		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
 		List<UUID> newMediaUuids = images.addedTo(postQueryService.findAttachedMediaUuidsForUpdate(postUuid, requester));
 		validateAttachable(requester, newMediaUuids);
 		Post post = postWriter.update(postUuid, requester, request.title(), content, request.categoryUuid(),

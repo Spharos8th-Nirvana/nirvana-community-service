@@ -2,6 +2,7 @@ package com.nirvana.community.domain.post.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.util.UUID;
 
@@ -171,19 +172,32 @@ class PostContentSanitizerTest {
 			+ "<img src=\"" + CDN_IMAGE_URL + "\">"
 			+ "<img src=\"" + CDN_BASE_URL + "media/" + otherUuid + ".jpg\">");
 
-		assertThat(sanitizer.extractMediaUuids(content))
+		assertThat(sanitizer.extractImageUrls(content).keySet())
 			.containsExactly(UUID.fromString(otherUuid), UUID.fromString(MEDIA_UUID));
+	}
+
+	@Test
+	void 미디어_UUID마다_본문_img의_주소를_그대로_준다() {
+		String otherUuid = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+		String otherImageUrl = CDN_BASE_URL + "media/" + otherUuid + ".webp";
+		String content = sanitizer.sanitize("<p>사진</p>"
+			+ "<img src=\"" + CDN_IMAGE_URL + "\">"
+			+ "<img src=\"" + otherImageUrl + "\">");
+
+		assertThat(sanitizer.extractImageUrls(content)).containsExactly(
+			entry(UUID.fromString(MEDIA_UUID), CDN_IMAGE_URL),
+			entry(UUID.fromString(otherUuid), otherImageUrl));
 	}
 
 	@Test
 	void 허용하지_않은_주소의_이미지는_뽑지_않는다() {
 		String content = "<p>사진</p><img src=\"https://evil.com/media/" + MEDIA_UUID + ".png\">";
 
-		assertThat(sanitizer.extractMediaUuids(content)).isEmpty();
+		assertThat(sanitizer.extractImageUrls(content)).isEmpty();
 	}
 
 	@Test
 	void 이미지가_없는_본문은_빈_목록이다() {
-		assertThat(sanitizer.extractMediaUuids(sanitizer.sanitize("<p>글만</p>"))).isEmpty();
+		assertThat(sanitizer.extractImageUrls(sanitizer.sanitize("<p>글만</p>"))).isEmpty();
 	}
 }

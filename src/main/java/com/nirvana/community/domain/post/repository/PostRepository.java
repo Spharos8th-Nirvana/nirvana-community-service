@@ -35,7 +35,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	// 목록에는 본문이 필요 없어 Post 전체 대신 필요한 컬럼만 고른다. (COM-PST-26)
 	@Query("""
 		select new com.nirvana.community.domain.post.dto.PostSummaryRow(
-			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.scheduledAt)
+			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.thumbnailUrl, p.scheduledAt)
 		from Post p
 		where p.typeId = :typeId
 			and p.status = com.nirvana.community.domain.post.entity.PostStatus.PUBLISHED
@@ -54,7 +54,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	// 글마다 좋아요를 세서 정렬하므로 게시판 글이 많아지면 느려진다. 그때는 posts에 좋아요 수 컬럼을 두는 방안을 본다.
 	@Query("""
 		select new com.nirvana.community.domain.post.dto.PostSummaryRow(
-			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.scheduledAt)
+			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.thumbnailUrl, p.scheduledAt)
 		from Post p
 		where p.typeId = :typeId
 			and p.status = com.nirvana.community.domain.post.entity.PostStatus.PUBLISHED
@@ -78,8 +78,8 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	// 정렬은 부르는 쪽이 Pageable로 넘긴다. 본문은 읽지 않는다. (COM-PST-26)
 	@Query("""
 		select new com.nirvana.community.domain.post.dto.MyPostSummaryRow(
-			p.uuid, p.title, p.authorName, p.typeId, p.categoryId, p.thumbnailMediaUuid, p.status, p.hidden,
-			p.scheduledAt)
+			p.uuid, p.title, p.authorName, p.typeId, p.categoryId, p.thumbnailMediaUuid, p.thumbnailUrl, p.status,
+			p.hidden, p.scheduledAt)
 		from Post p
 		where p.authorUuid = :authorUuid
 			and p.authorType = :authorType

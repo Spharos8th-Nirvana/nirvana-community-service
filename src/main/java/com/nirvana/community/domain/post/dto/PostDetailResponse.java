@@ -26,6 +26,7 @@ public record PostDetailResponse(
 	@Nullable UUID categoryUuid,
 	@Nullable String categoryName,
 	@Nullable UUID thumbnailMediaUuid,
+	@Nullable String thumbnailUrl,
 	@Nullable LocalDateTime publishedAt,
 	@Nullable LocalDateTime createdAt,
 	@Nullable LocalDateTime updatedAt,
@@ -51,6 +52,7 @@ public record PostDetailResponse(
 			row.category() == null ? null : row.category().getUuid(),
 			row.category() == null ? null : row.category().getName(),
 			post.getThumbnailMediaUuid(),
+			post.getThumbnailUrl(),
 			post.getScheduledAt(),
 			post.getCreatedAt(),
 			post.getUpdatedAt(),
@@ -65,6 +67,6 @@ public record PostDetailResponse(
 	// "볼 수 없는 글". 숨김인지 삭제인지는 요구사항에 구분해 알려 주라는 내용이 없어 넣지 않는다.
 	public static PostDetailResponse unviewable(UUID postUuid) {
 		return new PostDetailResponse(postUuid, false, null, null, null, null, null, null, null, null, null, null,
-			null, null, null, null, null, null, null);
+			null, null, null, null, null, null, null, null);
 	}
 }
