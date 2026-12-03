@@ -25,14 +25,13 @@ spring:
       repositories:
         enabled: false
 
-# MongoDB는 집계 수 읽기용이라 꺼져도 서비스는 동작한다. 전체 health 판정(/actuator/health)에서 뺀다.
-# Redis도 조회수 중복 방지용이라 꺼지면 조회수만 안 오르고 서비스는 동작한다. 같이 뺀다.
+# Mongo·Redis 연결도 health 판정에 넣는다. 둘 중 하나라도 끊기면 /actuator/health가 DOWN(503)이다.
 management:
   health:
     mongodb:
-      enabled: false
+      enabled: true
     redis:
-      enabled: false
+      enabled: true
 
 eureka:
   client:
