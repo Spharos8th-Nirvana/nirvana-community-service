@@ -1,5 +1,6 @@
 package com.nirvana.community.domain.review.controller;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -78,8 +79,24 @@ class ReviewControllerTest {
 			.andExpect(jsonPath("$.data.content[0].publishedAt").value("2026-11-27T05:40:00Z"))
 			.andExpect(jsonPath("$.data.content[0].templeUuid").value(TEMPLE.toString()))
 			.andExpect(jsonPath("$.data.content[0].programUuid").value(PROGRAM.toString()))
+			.andExpect(jsonPath("$.data.content[0].thumbnailUrl").value(nullValue()))
 			.andExpect(jsonPath("$.data.content[0].viewCount").doesNotExist())
 			.andExpect(jsonPath("$.data.totalElements").value(1));
+	}
+
+	@Test
+	void 대표_이미지가_있는_후기는_대표_이미지_주소를_준다() throws Exception {
+		UUID thumbnail = UUID.randomUUID();
+		String thumbnailUrl = "https://cdn.nirvana.com/media/" + thumbnail + ".webp";
+		ReviewSummaryResponse review = new ReviewSummaryResponse(UUID.randomUUID(), "좋았어요", "회원", thumbnail,
+			thumbnailUrl, LocalDateTime.of(2026, 11, 27, 5, 40), TEMPLE, PROGRAM);
+		given(reviewQueryService.listVisibleReviews(eq(TEMPLE), isNull(), isNull(), any()))
+			.willReturn(new PageResponse<>(List.of(review), 0, 20, 1, 1));
+
+		mockMvc.perform(get("/api/v1/reviews").param("templeUuid", TEMPLE.toString()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.content[0].thumbnailMediaUuid").value(thumbnail.toString()))
+			.andExpect(jsonPath("$.data.content[0].thumbnailUrl").value(thumbnailUrl));
 	}
 
 	@Test

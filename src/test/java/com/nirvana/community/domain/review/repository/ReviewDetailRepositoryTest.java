@@ -123,9 +123,29 @@ class ReviewDetailRepositoryTest {
 		assertThat(firstPage.getTotalPages()).isEqualTo(2);
 	}
 
+	@Test
+	void 대표_이미지가_있는_후기는_주소를_읽고_없는_후기는_null이다() {
+		UUID thumbnail = UUID.randomUUID();
+		String thumbnailUrl = "https://cdn.nirvana.com/media/" + thumbnail + ".webp";
+		savedReview(BASE, TEMPLE, PROGRAM);
+		savedReview(BASE.plusDays(1), TEMPLE, PROGRAM, thumbnail, thumbnailUrl);
+
+		Page<ReviewSummaryRow> page = reviewDetailRepository.findVisibleSummaries(REVIEW_TYPE_ID, TEMPLE, null,
+			FIRST_PAGE);
+
+		assertThat(page.getContent()).extracting(ReviewSummaryRow::thumbnailMediaUuid)
+			.containsExactly(thumbnail, null);
+		assertThat(page.getContent()).extracting(ReviewSummaryRow::thumbnailUrl).containsExactly(thumbnailUrl, null);
+	}
+
 	private Post savedReview(LocalDateTime publishedAt, UUID templeUuid, UUID programUuid) {
-		Post post = entityManager.persist(
-			Post.create(REVIEW_TYPE_ID, null, AUTHOR, "회원", "후기", "<p>글</p>", null, null, publishedAt));
+		return savedReview(publishedAt, templeUuid, programUuid, null, null);
+	}
+
+	private Post savedReview(LocalDateTime publishedAt, UUID templeUuid, UUID programUuid,
+		UUID thumbnailMediaUuid, String thumbnailUrl) {
+		Post post = entityManager.persist(Post.create(REVIEW_TYPE_ID, null, AUTHOR, "회원", "후기", "<p>글</p>",
+			thumbnailMediaUuid, thumbnailUrl, publishedAt));
 		entityManager.persist(ReviewDetail.create(post.getId(), UUID.randomUUID(), templeUuid, programUuid));
 		entityManager.flush();
 		return post;
