@@ -2,6 +2,8 @@ package com.nirvana.community.domain.post.service;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -12,7 +14,10 @@ import com.nirvana.community.domain.board.entity.BoardType;
 import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.post.entity.Post;
+import com.nirvana.community.domain.post.entity.PostImages;
+import com.nirvana.community.domain.post.entity.PostMedia;
 import com.nirvana.community.domain.post.entity.PostStatus;
+import com.nirvana.community.domain.post.repository.PostMediaRepository;
 import com.nirvana.community.domain.post.repository.PostRepository;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
@@ -28,35 +33,45 @@ import lombok.RequiredArgsConstructor;
 public class PostWriter {
 
 	private final PostRepository postRepository;
+	private final PostMediaRepository postMediaRepository;
 	private final BoardReader boardReader;
 	private final BoardPermissionChecker boardPermissionChecker;
 
-	// 게시판 잠금·확인 → 작성 권한 확인 → 카테고리 잠금·확인 → 글 생성(임시저장 또는 공개) → 저장. (COM-PST-01, COM-PST-05)
+	// 게시판 잠금·확인 → 작성 권한 확인 → 이미지 허용 확인 → 카테고리 잠금·확인 → 글 생성(임시저장 또는 공개) → 저장
+	// → 이미지 연결. images는 미디어 확인을 통과한 것이어야 한다. (COM-PST-01, COM-PST-05, COM-PST-30)
 	// 임시저장도 게시판·권한·카테고리 규칙은 공개 작성과 같다. status는 요청 DTO가 DRAFT·PUBLISHED만 통과시킨다.
 	@Transactional
 	public Post create(String boardCode, Requester author, String authorName, String title, String content,
-		@Nullable UUID categoryUuid, PostStatus status) {
+		@Nullable UUID categoryUuid, PostStatus status, PostImages images) {
 		BoardType boardType = getWritableBoardType(boardCode);
 		boardPermissionChecker.validateWritable(boardType.getId(), author);
+		validateImagesAllowed(boardType, images);
 		Long categoryId = resolveCategoryId(boardType, categoryUuid);
 
 		Post post = status == PostStatus.DRAFT
-			? Post.createDraft(boardType.getId(), categoryId, author, authorName, title, content)
-			: Post.create(boardType.getId(), categoryId, author, authorName, title, content, publishedNow());
-		return postRepository.save(post);
+			? Post.createDraft(boardType.getId(), categoryId, author, authorName, title, content,
+				images.thumbnailMediaUuid(), images.thumbnailUrl())
+			: Post.create(boardType.getId(), categoryId, author, authorName, title, content,
+				images.thumbnailMediaUuid(), images.thumbnailUrl(), publishedNow());
+		Post saved = postRepository.save(post);
+		linkImages(saved.getId(), images.mediaUuids());
+		return saved;
 	}
 
-	// 글 조회(없는 글·남의 임시저장·예약 글은 404) → 작성자·삭제 여부 확인 → 게시판 확인 → 작성 권한 확인
-	// → 카테고리 잠금·확인 → 수정. 변경 내용은 트랜잭션이 끝날 때 저장된다. (COM-PST-08, COM-PST-15, COM-BRD-04)
+	// 글 잠금·조회(없는 글·남의 임시저장·예약 글은 404) → 작성자·삭제 여부 확인 → 게시판 확인 → 작성 권한 확인
+	// → 카테고리 잠금·확인 → 수정 → 새 이미지 허용 확인·이미지 연결 맞추기. (COM-PST-08, COM-PST-15, COM-BRD-04, COM-PST-31)
+	// checkedMediaUuids는 트랜잭션 전에 미디어 확인을 통과한 새 이미지다.
 	@Transactional
-	public Post update(UUID postUuid, Requester editor, String title, String content, @Nullable UUID categoryUuid) {
-		Post post = getVisiblePost(postUuid, editor);
+	public Post update(UUID postUuid, Requester editor, String title, String content, @Nullable UUID categoryUuid,
+		PostImages images, Collection<UUID> checkedMediaUuids) {
+		Post post = getVisiblePostWithWriteLock(postUuid, editor);
 		post.validateUpdatableBy(editor);
 		BoardType boardType = boardReader.getActiveBoardTypeById(post.getTypeId());
 		boardPermissionChecker.validateWritable(boardType.getId(), editor);
 		Long categoryId = resolveCategoryId(boardType, categoryUuid);
 
-		post.update(editor, title, content, categoryId);
+		post.update(editor, title, content, categoryId, images.thumbnailMediaUuid(), images.thumbnailUrl());
+		syncImages(post.getId(), boardType, images, checkedMediaUuids);
 		return post;
 	}
 
@@ -85,6 +100,41 @@ public class PostWriter {
 		return postRepository.findByUuid(postUuid)
 			.filter(post -> post.isVisibleTo(requester))
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+	}
+
+	private Post getVisiblePostWithWriteLock(UUID postUuid, Requester requester) {
+		return postRepository.findByUuidWithWriteLock(postUuid)
+			.filter(post -> post.isVisibleTo(requester))
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+	}
+
+	// 이미지 첨부가 꺼진 게시판의 글에는 이미지를 넣지 못한다. (COM-PST-30)
+	private void validateImagesAllowed(BoardType boardType, PostImages images) {
+		if (!images.isEmpty() && !boardType.isAllowImage()) {
+			throw new BusinessException(ErrorCode.IMAGE_NOT_ALLOWED);
+		}
+	}
+
+	// 지금 연결을 본문에 맞춘다. 확인하지 않은 새 이미지가 있으면 그사이 다른 수정이 연결을 바꾼 것이라 거절한다. (COM-PST-31)
+	private void syncImages(Long postId, BoardType boardType, PostImages images, Collection<UUID> checkedMediaUuids) {
+		List<UUID> linked = postMediaRepository.findMediaUuidsByPostId(postId);
+		List<UUID> added = images.addedTo(linked);
+		// 이미지 첨부가 꺼져도 이미 있던 이미지는 둔다. 새로 넣는 것만 막는다. (COM-PST-30)
+		if (!added.isEmpty() && !boardType.isAllowImage()) {
+			throw new BusinessException(ErrorCode.IMAGE_NOT_ALLOWED);
+		}
+		if (!checkedMediaUuids.containsAll(added)) {
+			throw new BusinessException(ErrorCode.POST_IMAGES_CHANGED);
+		}
+		List<UUID> removed = images.removedFrom(linked);
+		if (!removed.isEmpty()) {
+			postMediaRepository.deleteByPostIdAndMediaUuidIn(postId, removed);
+		}
+		linkImages(postId, added);
+	}
+
+	private void linkImages(Long postId, List<UUID> mediaUuids) {
+		postMediaRepository.saveAll(mediaUuids.stream().map(mediaUuid -> PostMedia.of(mediaUuid, postId)).toList());
 	}
 
 	// posts.scheduledAt은 DATETIME(초 단위)이라 MySQL이 소수 초를 반올림한다. 응답 값과 저장 값이 같도록 초 단위로 자른다.

@@ -6,9 +6,6 @@ spring:
     name: community-service
   profiles:
     default: local
-  cloud:
-    config:
-      enabled: false
   # DDL 컬럼이 camelCase라 Entity 필드 이름을 그대로 테이블·컬럼 이름으로 쓴다. (기본값은 snake_case로 바꾼다)
   jpa:
     hibernate:
@@ -28,14 +25,13 @@ spring:
       repositories:
         enabled: false
 
-# MongoDB는 집계 수 읽기용이라 꺼져도 서비스는 동작한다. 전체 health 판정(/actuator/health)에서 뺀다.
-# Redis도 조회수 중복 방지용이라 꺼지면 조회수만 안 오르고 서비스는 동작한다. 같이 뺀다.
+# Mongo·Redis 연결도 health 판정에 넣는다. 둘 중 하나라도 끊기면 /actuator/health가 DOWN(503)이다.
 management:
   health:
     mongodb:
-      enabled: false
+      enabled: true
     redis:
-      enabled: false
+      enabled: true
 
 eureka:
   client:
@@ -85,6 +81,13 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
+# 본문 img로 허용할 CDN 기본 주소. 미디어 서비스의 값과 같아야 한다. 로컬은 LocalStack 주소다. (MED-NFR-06)
+community:
+  media:
+    cdn-base-url: ${MEDIA_CDN_BASE_URL:http://localhost:4566/nirvana-media/}
+    # 본문 이미지를 글에 붙일 수 있는지 확인하는 미디어 서비스 주소. (COM-INT-04, MED-INT-01)
+    service-url: ${MEDIA_SERVICE_URL:http://localhost:8085}
 ---
 spring:
   config:
@@ -98,6 +101,12 @@ spring:
   # MongoDB(Atlas)는 나중에 연결. 지금은 연결 실패를 2초 만에 끝내도록만 둔다
   mongodb:
     uri: ${MONGO_URI:mongodb://localhost:27017/nirvana_community?serverSelectionTimeoutMS=2000}
+  # 조회수 중복 방지용 Redis. 서버 env 파일(community.env)의 REDIS_HOST·REDIS_PASSWORD를 쓴다.
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: none   # 서버 DB 는 DDL 로 이미 만들어 둠
@@ -117,12 +126,10 @@ eureka:
 springdoc:
   api-docs:
     enabled: true
----
-spring:
-  config:
-    activate:
-      on-profile: config-server
-    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
-  cloud:
-    config:
-      enabled: true
+
+# 서버 env 파일에 미디어 서비스의 MEDIA_CDN_BASE_URL과 같은 값을 넣는다. 기본값은 아직 없는 주소라 넣기 전에는 본문 이미지가 지워진다. (MED-NFR-06)
+community:
+  media:
+    cdn-base-url: ${MEDIA_CDN_BASE_URL:https://cdn.nirvana.com/}
+    # 서버 env 파일에 미디어 서비스 주소를 넣는다. 넣기 전에는 이미지가 있는 글 저장이 503이다. (COM-INT-04, MED-INT-01)
+    service-url: ${MEDIA_SERVICE_URL:http://localhost:8085}

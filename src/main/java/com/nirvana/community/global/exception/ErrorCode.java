@@ -12,6 +12,7 @@ public enum ErrorCode {
 	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해주세요."),
 	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "잘못된 요청입니다."),
 	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+	INVALID_INTERNAL_TOKEN(HttpStatus.UNAUTHORIZED, "게이트웨이를 거치지 않은 요청입니다."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "허용하지 않는 메서드입니다."),
@@ -29,12 +30,18 @@ public enum ErrorCode {
 	POST_ALREADY_DELETED(HttpStatus.CONFLICT, "삭제된 게시글은 바꿀 수 없습니다."),
 	POST_NOT_DRAFT(HttpStatus.CONFLICT, "임시저장 글만 공개할 수 있습니다."),
 	POST_CONTENT_EMPTY(HttpStatus.BAD_REQUEST, "본문에 내용을 입력해주세요. 허용하지 않는 태그와 이미지는 저장되지 않습니다."),
+	IMAGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "이미지를 넣을 수 없는 게시판입니다."),
+	POST_IMAGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "본문 이미지는 50개까지 넣을 수 있습니다."),
+	INVALID_THUMBNAIL(HttpStatus.BAD_REQUEST, "대표 이미지는 본문에 넣은 이미지 중에서 골라주세요."),
+	MEDIA_NOT_ATTACHABLE(HttpStatus.BAD_REQUEST, "글에 붙일 수 없는 이미지가 있습니다."),
+	POST_IMAGES_CHANGED(HttpStatus.CONFLICT, "다른 수정과 겹쳐 저장하지 않았습니다. 글을 다시 불러와 수정해주세요."),
 	POST_NOT_COMMENTABLE(HttpStatus.CONFLICT, "공개된 글에만 댓글을 쓸 수 있습니다."),
 	COMMENT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "댓글을 쓸 수 없는 게시판입니다."),
 	INVALID_PARENT_COMMENT(HttpStatus.BAD_REQUEST, "답글을 달 수 있는 댓글이 아닙니다."),
 	COMMENT_DEPTH_EXCEEDED(HttpStatus.BAD_REQUEST, "이 댓글에는 더 이상 답글을 달 수 없습니다."),
 	COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
 	COMMENT_ALREADY_DELETED(HttpStatus.CONFLICT, "삭제된 댓글은 바꿀 수 없습니다."),
+	MEDIA_SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "이미지를 확인하지 못해 저장하지 않았습니다. 잠시 후 다시 시도해주세요."),
 	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");
 
 	private final HttpStatus status;

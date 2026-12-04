@@ -1,6 +1,7 @@
 package com.nirvana.community.domain.post.service;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -23,6 +24,7 @@ import com.nirvana.community.domain.post.dto.PostSort;
 import com.nirvana.community.domain.post.dto.PostSummaryRow;
 import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.entity.PostStatus;
+import com.nirvana.community.domain.post.repository.PostMediaRepository;
 import com.nirvana.community.domain.post.repository.PostRepository;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
@@ -47,6 +49,7 @@ public class PostQueryService {
 	private static final String LIKE_ESCAPE = "!";
 
 	private final PostRepository postRepository;
+	private final PostMediaRepository postMediaRepository;
 	private final BoardReader boardReader;
 	private final BoardPermissionChecker boardPermissionChecker;
 
@@ -75,6 +78,16 @@ public class PostQueryService {
 	public Page<MyPostSummaryRow> listMyPosts(Requester requester, @Nullable PostStatus status, Pageable pageable) {
 		PageRequest latestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), WRITTEN_LATEST_FIRST);
 		return postRepository.findMySummaries(requester.accountUuid(), requester.accountType(), status, latestFirst);
+	}
+
+	// 다건 조회: 글 수정 전에 이미 연결된 본문 이미지를 읽는다. (MED-GET-05, COM-PST-08, COM-PST-15)
+	// 수정할 수 없는 글(없는 글·남의 임시저장 404, 남의 글 403, 삭제된 글 409)은 미디어를 부르기 전에 여기서 거른다.
+	public List<UUID> findAttachedMediaUuidsForUpdate(UUID postUuid, Requester editor) {
+		Post post = postRepository.findByUuid(postUuid)
+			.filter(found -> found.isVisibleTo(editor))
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+		post.validateUpdatableBy(editor);
+		return postMediaRepository.findMediaUuidsByPostUuid(postUuid);
 	}
 
 	// 단건 조회: 좋아요·취소에서 대상 글을 읽는다. like 도메인은 PostRepository 대신 이 메서드를 쓴다.

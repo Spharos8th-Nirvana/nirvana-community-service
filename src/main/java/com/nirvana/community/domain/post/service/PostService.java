@@ -25,12 +25,17 @@ import com.nirvana.community.domain.post.dto.PostSummaryRow;
 import com.nirvana.community.domain.post.dto.UpdatePostRequest;
 import com.nirvana.community.domain.post.dto.UpdatePostResponse;
 import com.nirvana.community.domain.post.entity.Post;
+import com.nirvana.community.domain.post.entity.PostImages;
 import com.nirvana.community.domain.post.entity.PostStatus;
 import com.nirvana.community.domain.post.stats.dto.PostCounts;
 import com.nirvana.community.domain.post.stats.service.PostStatsReader;
 import com.nirvana.community.domain.post.stats.service.PostViewCounter;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.author.AuthorNameProvider;
+import com.nirvana.community.global.exception.BusinessException;
+import com.nirvana.community.global.exception.ErrorCode;
+import com.nirvana.community.global.media.MediaClient;
+import com.nirvana.community.global.response.ErrorDetail;
 import com.nirvana.community.global.response.PageResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -42,26 +47,36 @@ public class PostService {
 
 	private final PostContentSanitizer postContentSanitizer;
 	private final AuthorNameProvider authorNameProvider;
+	private final MediaClient mediaClient;
 	private final PostWriter postWriter;
 	private final PostQueryService postQueryService;
 	private final BoardReader boardReader;
 	private final PostStatsReader postStatsReader;
 	private final PostViewCounter postViewCounter;
 
-	// 본문 정제 → 작성자 이름 조회 → (트랜잭션) 확인과 저장. 임시저장도 같은 순서다. (COM-PST-01, COM-PST-04, COM-PST-05)
+	// 본문 정제 → 이미지 개수·대표 이미지 확인 → 작성자 이름 조회 → 미디어 확인 → (트랜잭션) 확인과 저장·이미지 연결.
+	// 임시저장도 같은 순서다. (COM-PST-01, COM-PST-04, COM-PST-05, COM-PST-30, COM-PST-32)
 	// 작성자 이름은 나중에 Member·Temple 원격 호출로 바뀐다. 그동안 DB 커넥션을 붙잡지 않도록 트랜잭션 전에 구한다.
 	public CreatePostResponse create(Requester requester, String boardCode, CreatePostRequest request) {
 		String content = postContentSanitizer.sanitize(request.content());
+		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
 		String authorName = authorNameProvider.getAuthorName(requester);
+		validateAttachable(requester, images.mediaUuids());
 		Post post = postWriter.create(boardCode, requester, authorName, request.title(), content,
-			request.categoryUuid(), request.statusOrDefault());
+			request.categoryUuid(), request.statusOrDefault(), images);
 		return CreatePostResponse.from(post);
 	}
 
-	// 본문 정제 → (트랜잭션) 확인과 수정. 정제는 DB를 쓰지 않아 트랜잭션 전에 한다. (COM-PST-08, COM-PST-04)
+	// 본문 정제 → 이미지 개수·대표 이미지 확인 → (트랜잭션) 수정할 수 있는 글인지 확인·기존 연결 읽기
+	// → 새 이미지만 미디어 확인 → (트랜잭션) 확인과 수정·연결 맞추기.
+	// (COM-PST-08, COM-PST-04, COM-PST-31, COM-PST-32, MED-GET-05)
 	public UpdatePostResponse update(Requester requester, UUID postUuid, UpdatePostRequest request) {
 		String content = postContentSanitizer.sanitize(request.content());
-		Post post = postWriter.update(postUuid, requester, request.title(), content, request.categoryUuid());
+		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
+		List<UUID> newMediaUuids = images.addedTo(postQueryService.findAttachedMediaUuidsForUpdate(postUuid, requester));
+		validateAttachable(requester, newMediaUuids);
+		Post post = postWriter.update(postUuid, requester, request.title(), content, request.categoryUuid(),
+			images, newMediaUuids);
 		return UpdatePostResponse.from(post);
 	}
 
@@ -127,6 +142,20 @@ public class PostService {
 		}
 		PostCounts counts = postStatsReader.getCounts(postUuid);
 		return PostDetailResponse.of(row, counts, requester);
+	}
+
+	// 미디어 호출이 DB 커넥션을 붙잡지 않게 트랜잭션 밖에서 한다. 새 이미지가 없으면 부르지 않는다. (COM-INT-04, MED-INT-01)
+	private void validateAttachable(Requester requester, List<UUID> mediaUuids) {
+		if (mediaUuids.isEmpty()) {
+			return;
+		}
+		List<ErrorDetail> rejected = mediaClient.checkAttachability(requester.accountUuid(), mediaUuids).stream()
+			.filter(result -> !result.attachable())
+			.map(result -> new ErrorDetail(result.mediaUuid().toString(), result.reason()))
+			.toList();
+		if (!rejected.isEmpty()) {
+			throw new BusinessException(ErrorCode.MEDIA_NOT_ATTACHABLE, rejected);
+		}
 	}
 
 	// 카테고리 없는 글은 null. 불변 Map(Map.of)은 get(null)에서 예외를 던지므로 먼저 거른다.

@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -16,10 +17,17 @@ import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.entity.PostStatus;
 import com.nirvana.community.global.auth.AccountType;
 
+import jakarta.persistence.LockModeType;
+
 public interface PostRepository extends JpaRepository<Post, Long> {
 
 	// 단건 조회: 게시글 상세·수정·삭제에서 쓴다. 상태·숨김·삭제와 관계없이 읽는다. 누가 볼 수 있는지는 Post가 판단한다. (COM-PST-23, 4.5)
 	Optional<Post> findByUuid(UUID uuid);
+
+	// 단건 조회: 글 수정에서 쓴다. 같은 글의 수정이 겹치지 않게 행을 잠그고 읽어 본문과 이미지 연결을 함께 맞춘다. (COM-PST-31)
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select p from Post p where p.uuid = :uuid")
+	Optional<Post> findByUuidWithWriteLock(@Param("uuid") UUID uuid);
 
 	// 다건 조회: 게시판 글 목록에서 쓴다. 공개 상태이고 숨김·삭제되지 않은 글만 읽는다. (COM-PST-20, 4.5, COM-NFR-05)
 	// categoryId가 null이면 카테고리로 거르지 않는다. 정렬은 부르는 쪽이 Pageable로 넘긴다.
@@ -27,7 +35,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	// 목록에는 본문이 필요 없어 Post 전체 대신 필요한 컬럼만 고른다. (COM-PST-26)
 	@Query("""
 		select new com.nirvana.community.domain.post.dto.PostSummaryRow(
-			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.scheduledAt)
+			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.thumbnailUrl, p.scheduledAt)
 		from Post p
 		where p.typeId = :typeId
 			and p.status = com.nirvana.community.domain.post.entity.PostStatus.PUBLISHED
@@ -46,7 +54,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	// 글마다 좋아요를 세서 정렬하므로 게시판 글이 많아지면 느려진다. 그때는 posts에 좋아요 수 컬럼을 두는 방안을 본다.
 	@Query("""
 		select new com.nirvana.community.domain.post.dto.PostSummaryRow(
-			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.scheduledAt)
+			p.uuid, p.title, p.authorName, p.categoryId, p.thumbnailMediaUuid, p.thumbnailUrl, p.scheduledAt)
 		from Post p
 		where p.typeId = :typeId
 			and p.status = com.nirvana.community.domain.post.entity.PostStatus.PUBLISHED
@@ -70,8 +78,8 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	// 정렬은 부르는 쪽이 Pageable로 넘긴다. 본문은 읽지 않는다. (COM-PST-26)
 	@Query("""
 		select new com.nirvana.community.domain.post.dto.MyPostSummaryRow(
-			p.uuid, p.title, p.authorName, p.typeId, p.categoryId, p.thumbnailMediaUuid, p.status, p.hidden,
-			p.scheduledAt)
+			p.uuid, p.title, p.authorName, p.typeId, p.categoryId, p.thumbnailMediaUuid, p.thumbnailUrl, p.status,
+			p.hidden, p.scheduledAt)
 		from Post p
 		where p.authorUuid = :authorUuid
 			and p.authorType = :authorType

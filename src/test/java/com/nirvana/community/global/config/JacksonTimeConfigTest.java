@@ -16,10 +16,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.nirvana.community.global.auth.InternalAuthTestSupport;
 import com.nirvana.community.global.response.ApiResponse;
 
 // 실제 MVC 응답 JSON에서 LocalDateTime이 초 단위 + Z로 나가는지 확인한다. DB 연결이 필요 없다.
-@WebMvcTest(controllers = JacksonTimeConfigTest.TimeController.class)
+@WebMvcTest(controllers = JacksonTimeConfigTest.TimeController.class,
+	properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import({JacksonTimeConfig.class, JacksonTimeConfigTest.TimeController.class})
 class JacksonTimeConfigTest {
 

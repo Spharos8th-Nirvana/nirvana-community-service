@@ -10,7 +10,7 @@ import com.nirvana.community.domain.post.stats.dto.PostCounts;
 
 // 게시글 목록 항목. 본문은 넣지 않는다(COM-PST-26). 내부 id는 넣지 않는다(COM-NFR-01).
 // publishedAt은 posts.scheduledAt(공개 시각) 값이다. (COM-PST-14, COM-PST-21)
-// 카테고리를 쓰지 않는 글은 categoryUuid·categoryName이, 대표 이미지가 없는 글은 thumbnailMediaUuid가 null이다.
+// 카테고리를 쓰지 않는 글은 categoryUuid·categoryName이, 대표 이미지가 없는 글은 thumbnailMediaUuid·thumbnailUrl이 null이다.
 public record PostSummaryResponse(
 	UUID postUuid,
 	String title,
@@ -18,6 +18,7 @@ public record PostSummaryResponse(
 	@Nullable UUID categoryUuid,
 	@Nullable String categoryName,
 	@Nullable UUID thumbnailMediaUuid,
+	@Nullable String thumbnailUrl,
 	LocalDateTime publishedAt,
 	long viewCount,
 	long likeCount,
@@ -32,6 +33,7 @@ public record PostSummaryResponse(
 			category == null ? null : category.getUuid(),
 			category == null ? null : category.getName(),
 			post.thumbnailMediaUuid(),
+			post.thumbnailUrl(),
 			post.publishedAt(),
 			counts.viewCount(),
 			counts.likeCount(),
