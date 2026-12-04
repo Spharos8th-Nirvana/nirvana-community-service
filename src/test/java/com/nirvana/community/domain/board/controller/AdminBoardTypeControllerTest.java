@@ -107,7 +107,7 @@ class AdminBoardTypeControllerTest {
 	void 역할_헤더가_잘못되면_401이고_Service를_부르지_않는다() throws Exception {
 		mockMvc.perform(as("SUPER_ADMIN", post(URL + "/COMMUNITY/deactivate")))
 			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
 
 		verifyNoInteractions(boardTypeService);
 	}

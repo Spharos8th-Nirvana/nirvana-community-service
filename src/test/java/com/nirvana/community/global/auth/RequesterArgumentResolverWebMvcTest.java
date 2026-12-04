@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.nirvana.community.global.response.ApiResponse;
 
-// 실제 앱과 같은 MVC 설정(RequesterWebMvcConfig, GlobalExceptionHandler)으로 인증 헤더 처리를 확인한다. DB 연결이 필요 없다.
+// 실제 앱과 같은 MVC 설정(InternalAuthFilter, RequesterWebMvcConfig, GlobalExceptionHandler)으로 인증 헤더 처리를 확인한다. DB 연결이 필요 없다.
 // 401 응답의 traceId까지 확인하려고 Trace ID 전달에 필요한 자동 설정만 가져온다.
 @WebMvcTest(controllers = RequesterArgumentResolverWebMvcTest.TestController.class,
 	properties = InternalAuthTestSupport.SECRET_PROPERTY)
@@ -89,18 +89,18 @@ class RequesterArgumentResolverWebMvcTest {
 
 	@Test
 	void X_User_Id만_있으면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(withSecret(get(REQUIRED_URL)).header(USER_ID_HEADER, ACCOUNT_UUID)));
+		expectInvalidInternalToken(mockMvc.perform(withSecret(get(REQUIRED_URL)).header(USER_ID_HEADER, ACCOUNT_UUID)));
 	}
 
 	@Test
 	void X_Account_Type만_있으면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(withSecret(get(REQUIRED_URL)).header(ACCOUNT_TYPE_HEADER, "USER")));
+		expectInvalidInternalToken(mockMvc.perform(withSecret(get(REQUIRED_URL)).header(ACCOUNT_TYPE_HEADER, "USER")));
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = {"not-a-uuid", "1-1-1-1-1", "3f2504e04f8941d39a0c0305e82c3301", ""})
 	void UUID_형식이_틀리면_401이다(String userId) throws Exception {
-		expectUnauthorized(mockMvc.perform(withSecret(get(REQUIRED_URL))
+		expectInvalidInternalToken(mockMvc.perform(withSecret(get(REQUIRED_URL))
 			.header(USER_ID_HEADER, userId)
 			.header(ACCOUNT_TYPE_HEADER, "USER")));
 	}
@@ -108,7 +108,7 @@ class RequesterArgumentResolverWebMvcTest {
 	@ParameterizedTest
 	@ValueSource(strings = {"GUEST", "OWNER", "SUPER_ADMIN", "user", ""})
 	void 모르는_역할_값이면_401이다(String accountType) throws Exception {
-		expectUnauthorized(mockMvc.perform(withSecret(get(REQUIRED_URL))
+		expectInvalidInternalToken(mockMvc.perform(withSecret(get(REQUIRED_URL))
 			.header(USER_ID_HEADER, ACCOUNT_UUID)
 			.header(ACCOUNT_TYPE_HEADER, accountType)));
 	}
@@ -133,34 +133,35 @@ class RequesterArgumentResolverWebMvcTest {
 
 	@Test
 	void 로그인_선택에서_UUID가_잘못되면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(withSecret(get(OPTIONAL_URL))
+		expectInvalidInternalToken(mockMvc.perform(withSecret(get(OPTIONAL_URL))
 			.header(USER_ID_HEADER, "not-a-uuid")
 			.header(ACCOUNT_TYPE_HEADER, "USER")));
 	}
 
 	@Test
 	void 로그인_선택에서_역할_값이_잘못되면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(withSecret(get(OPTIONAL_URL))
+		expectInvalidInternalToken(mockMvc.perform(withSecret(get(OPTIONAL_URL))
 			.header(USER_ID_HEADER, ACCOUNT_UUID)
 			.header(ACCOUNT_TYPE_HEADER, "GUEST")));
 	}
 
 	@Test
 	void 로그인_선택에서_헤더가_하나만_있으면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(withSecret(get(OPTIONAL_URL)).header(USER_ID_HEADER, ACCOUNT_UUID)));
-		expectUnauthorized(mockMvc.perform(withSecret(get(OPTIONAL_URL)).header(ACCOUNT_TYPE_HEADER, "USER")));
+		expectInvalidInternalToken(mockMvc.perform(withSecret(get(OPTIONAL_URL)).header(USER_ID_HEADER, ACCOUNT_UUID)));
+		expectInvalidInternalToken(mockMvc.perform(withSecret(get(OPTIONAL_URL)).header(ACCOUNT_TYPE_HEADER, "USER")));
 	}
 
 	private MockHttpServletRequestBuilder withSecret(MockHttpServletRequestBuilder request) {
 		return request.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET);
 	}
 
-	private void expectUnauthorized(ResultActions result) throws Exception {
+	// 시크릿이 맞아도 신원 헤더가 하나만 있거나 형식이 틀리면 필터가 게이트웨이 요청이 아니라고 보고 막는다.
+	private void expectInvalidInternalToken(ResultActions result) throws Exception {
 		result
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.success").value(false))
-			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"))
-			.andExpect(jsonPath("$.error.message").value("로그인이 필요합니다."));
+			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"))
+			.andExpect(jsonPath("$.error.message").value("게이트웨이를 거치지 않은 요청입니다."));
 	}
 
 	@RestController

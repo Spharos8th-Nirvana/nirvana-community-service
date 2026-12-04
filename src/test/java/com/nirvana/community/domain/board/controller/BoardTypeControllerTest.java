@@ -66,6 +66,6 @@ class BoardTypeControllerTest {
 				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET)
 				.header("X-Account-Type", "USER"))
 			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
 	}
 }
