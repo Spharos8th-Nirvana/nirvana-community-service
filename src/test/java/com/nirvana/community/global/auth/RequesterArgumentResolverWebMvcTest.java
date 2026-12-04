@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,7 +27,8 @@ import com.nirvana.community.global.response.ApiResponse;
 
 // 실제 앱과 같은 MVC 설정(RequesterWebMvcConfig, GlobalExceptionHandler)으로 인증 헤더 처리를 확인한다. DB 연결이 필요 없다.
 // 401 응답의 traceId까지 확인하려고 Trace ID 전달에 필요한 자동 설정만 가져온다.
-@WebMvcTest(controllers = RequesterArgumentResolverWebMvcTest.TestController.class)
+@WebMvcTest(controllers = RequesterArgumentResolverWebMvcTest.TestController.class,
+	properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import(RequesterArgumentResolverWebMvcTest.TestController.class)
 @ImportAutoConfiguration({
 	ObservationAutoConfiguration.class,
@@ -50,7 +52,7 @@ class RequesterArgumentResolverWebMvcTest {
 	@ParameterizedTest
 	@ValueSource(strings = {"USER", "OPERATOR", "ADMIN"})
 	void 정상_헤더면_요청자의_UUID와_역할을_파라미터로_받는다(String accountType) throws Exception {
-		mockMvc.perform(get(REQUIRED_URL)
+		mockMvc.perform(withSecret(get(REQUIRED_URL))
 				.header(USER_ID_HEADER, ACCOUNT_UUID)
 				.header(ACCOUNT_TYPE_HEADER, accountType))
 			.andExpect(status().isOk())
@@ -65,7 +67,7 @@ class RequesterArgumentResolverWebMvcTest {
 
 	@Test
 	void 대문자_UUID도_같은_UUID로_받는다() throws Exception {
-		mockMvc.perform(get(REQUIRED_URL)
+		mockMvc.perform(withSecret(get(REQUIRED_URL))
 				.header(USER_ID_HEADER, ACCOUNT_UUID.toUpperCase())
 				.header(ACCOUNT_TYPE_HEADER, "USER"))
 			.andExpect(status().isOk())
@@ -87,18 +89,18 @@ class RequesterArgumentResolverWebMvcTest {
 
 	@Test
 	void X_User_Id만_있으면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(get(REQUIRED_URL).header(USER_ID_HEADER, ACCOUNT_UUID)));
+		expectUnauthorized(mockMvc.perform(withSecret(get(REQUIRED_URL)).header(USER_ID_HEADER, ACCOUNT_UUID)));
 	}
 
 	@Test
 	void X_Account_Type만_있으면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(get(REQUIRED_URL).header(ACCOUNT_TYPE_HEADER, "USER")));
+		expectUnauthorized(mockMvc.perform(withSecret(get(REQUIRED_URL)).header(ACCOUNT_TYPE_HEADER, "USER")));
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = {"not-a-uuid", "1-1-1-1-1", "3f2504e04f8941d39a0c0305e82c3301", ""})
 	void UUID_형식이_틀리면_401이다(String userId) throws Exception {
-		expectUnauthorized(mockMvc.perform(get(REQUIRED_URL)
+		expectUnauthorized(mockMvc.perform(withSecret(get(REQUIRED_URL))
 			.header(USER_ID_HEADER, userId)
 			.header(ACCOUNT_TYPE_HEADER, "USER")));
 	}
@@ -106,7 +108,7 @@ class RequesterArgumentResolverWebMvcTest {
 	@ParameterizedTest
 	@ValueSource(strings = {"GUEST", "OWNER", "SUPER_ADMIN", "user", ""})
 	void 모르는_역할_값이면_401이다(String accountType) throws Exception {
-		expectUnauthorized(mockMvc.perform(get(REQUIRED_URL)
+		expectUnauthorized(mockMvc.perform(withSecret(get(REQUIRED_URL))
 			.header(USER_ID_HEADER, ACCOUNT_UUID)
 			.header(ACCOUNT_TYPE_HEADER, accountType)));
 	}
@@ -122,7 +124,7 @@ class RequesterArgumentResolverWebMvcTest {
 
 	@Test
 	void 로그인_선택에서_정상_헤더면_요청자_정보를_받는다() throws Exception {
-		mockMvc.perform(get(OPTIONAL_URL)
+		mockMvc.perform(withSecret(get(OPTIONAL_URL))
 				.header(USER_ID_HEADER, ACCOUNT_UUID)
 				.header(ACCOUNT_TYPE_HEADER, "OPERATOR"))
 			.andExpect(status().isOk())
@@ -131,22 +133,26 @@ class RequesterArgumentResolverWebMvcTest {
 
 	@Test
 	void 로그인_선택에서_UUID가_잘못되면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(get(OPTIONAL_URL)
+		expectUnauthorized(mockMvc.perform(withSecret(get(OPTIONAL_URL))
 			.header(USER_ID_HEADER, "not-a-uuid")
 			.header(ACCOUNT_TYPE_HEADER, "USER")));
 	}
 
 	@Test
 	void 로그인_선택에서_역할_값이_잘못되면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(get(OPTIONAL_URL)
+		expectUnauthorized(mockMvc.perform(withSecret(get(OPTIONAL_URL))
 			.header(USER_ID_HEADER, ACCOUNT_UUID)
 			.header(ACCOUNT_TYPE_HEADER, "GUEST")));
 	}
 
 	@Test
 	void 로그인_선택에서_헤더가_하나만_있으면_401이다() throws Exception {
-		expectUnauthorized(mockMvc.perform(get(OPTIONAL_URL).header(USER_ID_HEADER, ACCOUNT_UUID)));
-		expectUnauthorized(mockMvc.perform(get(OPTIONAL_URL).header(ACCOUNT_TYPE_HEADER, "USER")));
+		expectUnauthorized(mockMvc.perform(withSecret(get(OPTIONAL_URL)).header(USER_ID_HEADER, ACCOUNT_UUID)));
+		expectUnauthorized(mockMvc.perform(withSecret(get(OPTIONAL_URL)).header(ACCOUNT_TYPE_HEADER, "USER")));
+	}
+
+	private MockHttpServletRequestBuilder withSecret(MockHttpServletRequestBuilder request) {
+		return request.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET);
 	}
 
 	private void expectUnauthorized(ResultActions result) throws Exception {
