@@ -17,10 +17,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.nirvana.community.domain.board.dto.BoardTypeResponse;
 import com.nirvana.community.domain.board.service.BoardTypeService;
 import com.nirvana.community.global.auth.AccountType;
+import com.nirvana.community.global.auth.InternalAuthTestSupport;
 import com.nirvana.community.global.auth.Requester;
 
 // Controller만 띄운다. Service는 가짜로 바꾼다. DB가 필요 없다.
-@WebMvcTest(controllers = BoardTypeController.class)
+@WebMvcTest(controllers = BoardTypeController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 class BoardTypeControllerTest {
 
 	private static final String USER_UUID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
@@ -52,15 +53,19 @@ class BoardTypeControllerTest {
 		given(boardTypeService.getActiveBoardTypes(user)).willReturn(List.of(
 			new BoardTypeResponse("COMMUNITY", "자유게시판", false, true, true, true, false, true, false, 5, true, true)));
 
-		mockMvc.perform(get("/api/v1/boards").header("X-User-Id", USER_UUID).header("X-Account-Type", "USER"))
+		mockMvc.perform(get("/api/v1/boards")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET)
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data[0].canWrite").value(true));
 	}
 
 	@Test
 	void 인증_헤더가_하나만_있으면_401() throws Exception {
-		mockMvc.perform(get("/api/v1/boards").header("X-Account-Type", "USER"))
+		mockMvc.perform(get("/api/v1/boards")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET)
+				.header("X-Account-Type", "USER"))
 			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
 	}
 }

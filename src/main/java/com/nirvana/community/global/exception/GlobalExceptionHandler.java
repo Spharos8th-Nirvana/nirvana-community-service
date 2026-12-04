@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.nirvana.community.global.auth.InternalAuthException;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.ErrorDetail;
 import com.nirvana.community.global.response.ErrorResponse;
@@ -43,6 +44,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return ResponseEntity
 			.status(errorCode.getStatus())
 			.body(ApiResponse.failure(error));
+	}
+
+	// 내부 인증 필터의 실패 사유를 ErrorCode로 바꾼다. 이 핸들러가 없으면 아래 catch-all로 들어가 500이 된다.
+	@ExceptionHandler(InternalAuthException.class)
+	public ResponseEntity<ApiResponse<Void>> handleInternalAuthException(InternalAuthException exception) {
+		ErrorCode errorCode = switch (exception.reason()) {
+			case INVALID_INTERNAL_TOKEN -> ErrorCode.INVALID_INTERNAL_TOKEN;
+			case UNAUTHORIZED -> ErrorCode.UNAUTHORIZED;
+			case FORBIDDEN -> ErrorCode.FORBIDDEN;
+		};
+		log.warn("Internal auth failed: code={}", errorCode.getCode());
+		return createErrorResponse(errorCode);
 	}
 
 	// 내부 정보(메시지, SQL, 스택 트레이스)는 로그에만 남기고 응답에는 일반화된 메시지만 준다.

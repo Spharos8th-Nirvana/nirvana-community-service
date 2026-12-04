@@ -25,12 +25,13 @@ import com.nirvana.community.domain.board.dto.BoardTypeResponse;
 import com.nirvana.community.domain.board.dto.CreateBoardTypeRequest;
 import com.nirvana.community.domain.board.dto.UpdateBoardTypeRequest;
 import com.nirvana.community.domain.board.service.BoardTypeService;
+import com.nirvana.community.global.auth.InternalAuthTestSupport;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
 // Controller만 띄워 요청 검증과 응답 형식을 확인한다. Service는 가짜로 바꾼다. DB가 필요 없다.
-@WebMvcTest(controllers = AdminBoardTypeController.class)
+@WebMvcTest(controllers = AdminBoardTypeController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 class AdminBoardTypeControllerTest {
 
 	private static final String URL = "/api/v1/admin/boards";
@@ -106,7 +107,7 @@ class AdminBoardTypeControllerTest {
 	void 역할_헤더가_잘못되면_401이고_Service를_부르지_않는다() throws Exception {
 		mockMvc.perform(as("SUPER_ADMIN", post(URL + "/COMMUNITY/deactivate")))
 			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
 
 		verifyNoInteractions(boardTypeService);
 	}
@@ -179,6 +180,7 @@ class AdminBoardTypeControllerTest {
 
 	private MockHttpServletRequestBuilder as(String accountType, MockHttpServletRequestBuilder request) {
 		return request
+			.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET)
 			.header("X-User-Id", ACCOUNT_UUID)
 			.header("X-Account-Type", accountType)
 			.contentType(MediaType.APPLICATION_JSON);
