@@ -65,13 +65,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return createErrorResponse(ErrorCode.INTERNAL_SERVER_ERROR);
 	}
 
+	// 쿼리 DTO의 값을 타입(UUID 등)으로 바꾸지 못했을 때의 사유. Spring 기본 메시지에는 클래스명과 입력값이 들어 있다.
+	private static final String TYPE_MISMATCH_REASON = "형식이 올바르지 않습니다.";
+
 	// 요청 DTO @Valid 검증 실패는 필드별 사유를 details에 담는다. 입력값 자체는 응답에 넣지 않는다.
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
 		HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
 		ErrorCode errorCode = ErrorCode.VALIDATION_FAILED;
 		List<ErrorDetail> details = exception.getBindingResult().getFieldErrors().stream()
-			.map(fieldError -> new ErrorDetail(fieldError.getField(), fieldError.getDefaultMessage()))
+			.map(fieldError -> new ErrorDetail(fieldError.getField(),
+				fieldError.isBindingFailure() ? TYPE_MISMATCH_REASON : fieldError.getDefaultMessage()))
 			.toList();
 		log.warn("Validation failed: fields={}", details.stream().map(ErrorDetail::field).toList());
 		ErrorResponse error = new ErrorResponse(errorCode.getCode(), errorCode.getMessage(), details, findTraceId());

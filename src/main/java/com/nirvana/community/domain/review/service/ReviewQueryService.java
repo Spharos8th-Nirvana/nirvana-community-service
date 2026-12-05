@@ -1,0 +1,41 @@
+package com.nirvana.community.domain.review.service;
+
+import java.util.UUID;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.nirvana.community.domain.board.entity.BoardType;
+import com.nirvana.community.domain.board.service.BoardPermissionChecker;
+import com.nirvana.community.domain.board.service.BoardReader;
+import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
+import com.nirvana.community.domain.review.repository.ReviewDetailRepository;
+import com.nirvana.community.global.auth.Requester;
+import com.nirvana.community.global.response.PageResponse;
+
+import lombok.RequiredArgsConstructor;
+
+// 후기 조회. 후기는 REVIEW 게시판의 글이라 게시판 확인과 열람 권한 확인을 거친다. (COM-BRD-01)
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ReviewQueryService {
+
+	private final ReviewDetailRepository reviewDetailRepository;
+	private final BoardReader boardReader;
+	private final BoardPermissionChecker boardPermissionChecker;
+
+	// 다건 조회: 사찰·프로그램 상세의 후기 목록 한 페이지. 정렬은 쿼리에 고정돼 있어 클라이언트의 sort는 쓰지 않는다. (COM-REV-06)
+	public PageResponse<ReviewSummaryResponse> listVisibleReviews(@Nullable UUID templeUuid,
+		@Nullable UUID programUuid, @Nullable Requester requester, Pageable pageable) {
+		BoardType reviewBoard = boardReader.getActiveBoardType(BoardType.REVIEW_CODE);
+		boardPermissionChecker.validateReadable(reviewBoard.getId(), requester);
+		PageRequest pageOnly = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+		return PageResponse.from(
+			reviewDetailRepository.findVisibleSummaries(reviewBoard.getId(), templeUuid, programUuid, pageOnly)
+				.map(ReviewSummaryResponse::from));
+	}
+}
