@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -36,9 +38,10 @@ import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
+import com.nirvana.community.global.outbox.OutboxEventRecorder;
 
-// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지·주소 저장)을 확인한다.
-// Repository는 가짜(Mock)다. (COM-PST-30, COM-PST-31, COM-PST-32)
+// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지·주소 저장, MediaAttached 기록)을 확인한다.
+// Repository는 가짜(Mock)다. (COM-PST-30, COM-PST-31, COM-PST-32, MED-INT-02)
 @ExtendWith(MockitoExtension.class)
 class PostWriterMediaTest {
 
@@ -57,6 +60,8 @@ class PostWriterMediaTest {
 	private BoardReader boardReader;
 	@Mock
 	private BoardPermissionChecker boardPermissionChecker;
+	@Mock
+	private OutboxEventRecorder outboxEventRecorder;
 	@InjectMocks
 	private PostWriter postWriter;
 
@@ -195,6 +200,68 @@ class PostWriterMediaTest {
 		verify(postMediaRepository, never()).saveAll(any());
 	}
 
+	@Test
+	void 이미지가_있는_글을_작성하면_글_UUID와_작성자로_MediaAttached를_기록한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED)));
+
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT, ADDED),
+			USER.accountUuid());
+	}
+
+	@Test
+	void 이미지가_있는_임시저장_글도_MediaAttached를_기록한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		Post post = postWriter.create("COMMUNITY", USER, "회원", "제목", "<p>글</p>", null, PostStatus.DRAFT,
+			new PostImages(List.of(KEPT)));
+
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT), USER.accountUuid());
+	}
+
+	@Test
+	void 이미지가_없는_글을_작성하면_MediaAttached를_기록하지_않는다() {
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		create("COMMUNITY", new PostImages(List.of()));
+
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+	}
+
+	@Test
+	void 수정하면_새로_넣은_이미지만_MediaAttached에_담는다() {
+		Post post = givenEditablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, REMOVED));
+
+		update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED));
+
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(ADDED), USER.accountUuid());
+	}
+
+	@Test
+	void 수정에서_새_이미지가_없으면_MediaAttached를_기록하지_않는다() {
+		givenEditablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, REMOVED));
+
+		update(new PostImages(List.of(KEPT)), List.of());
+
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+	}
+
+	@Test
+	void 그사이_연결이_바뀌어_거절하면_MediaAttached도_기록하지_않는다() {
+		givenEditablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of());
+
+		assertThatThrownBy(() -> update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED)))
+			.isInstanceOf(BusinessException.class);
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+	}
+
 	private Post create(String boardCode, PostImages images) {
 		return postWriter.create(boardCode, USER, "회원", "제목", "<p>글</p>", null, PostStatus.PUBLISHED, images);
 	}
@@ -203,8 +270,8 @@ class PostWriterMediaTest {
 		postWriter.update(UUID.randomUUID(), USER, "제목", "<p>글</p>", null, images, checkedMediaUuids);
 	}
 
-	private void givenEditablePost() {
-		givenEditablePost(null);
+	private Post givenEditablePost() {
+		return givenEditablePost(null);
 	}
 
 	private Post givenEditablePost(UUID thumbnailMediaUuid) {

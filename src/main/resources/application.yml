@@ -24,6 +24,17 @@ spring:
       timeout: 500ms
       repositories:
         enabled: false
+  # 아웃박스 이벤트를 보내는 Kafka. 값은 문자열(JSON)이다. (MED-INT-02)
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # Kafka가 꺼져 있을 때 발송 한 번이 오래 멈추지 않게 기다리는 시간을 짧게 둔다. 못 보낸 이벤트는 다음 실행에 다시 보낸다.
+      properties:
+        max.block.ms: 2000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
 
 # Mongo·Redis 연결도 health 판정에 넣는다. 둘 중 하나라도 끊기면 /actuator/health가 DOWN(503)이다.
 management:
@@ -42,6 +53,15 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+community:
+  outbox:
+    dispatch:
+      # 아웃박스 발송기를 켠다. 끄면 이벤트는 PENDING으로 쌓였다가 켠 뒤에 보내진다. (MED-INT-02)
+      enabled: ${OUTBOX_DISPATCH_ENABLED:true}
+    topics:
+      # MediaAttached를 보내는 토픽. 미디어 서비스의 MEDIA_LIFECYCLE_TOPIC과 같아야 한다.
+      media-lifecycle: ${MEDIA_LIFECYCLE_TOPIC:media-lifecycle}
 ---
 spring:
   config:
@@ -62,6 +82,9 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:16379}
+  # 로컬 Kafka 브로커 3대.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092,localhost:9094,localhost:9096}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -133,3 +156,7 @@ community:
     cdn-base-url: ${MEDIA_CDN_BASE_URL:https://cdn.nirvana.com/}
     # 서버 env 파일에 미디어 서비스 주소를 넣는다. 넣기 전에는 이미지가 있는 글 저장이 503이다. (COM-INT-04, MED-INT-01)
     service-url: ${MEDIA_SERVICE_URL:http://localhost:8085}
+  outbox:
+    dispatch:
+      # 서버에 아직 Kafka가 없어 발송기를 기본으로 끈다. Kafka를 붙이면 env에 OUTBOX_DISPATCH_ENABLED=true를 넣는다.
+      enabled: ${OUTBOX_DISPATCH_ENABLED:false}
