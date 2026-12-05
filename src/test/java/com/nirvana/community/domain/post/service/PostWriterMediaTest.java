@@ -208,7 +208,7 @@ class PostWriterMediaTest {
 		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED)));
 
 		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT, ADDED),
-			USER.accountUuid());
+			USER.accountUuid(), AccountType.USER);
 	}
 
 	@Test
@@ -219,7 +219,8 @@ class PostWriterMediaTest {
 		Post post = postWriter.create("COMMUNITY", USER, "회원", "제목", "<p>글</p>", null, PostStatus.DRAFT,
 			new PostImages(List.of(KEPT)));
 
-		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT), USER.accountUuid());
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT),
+			USER.accountUuid(), AccountType.USER);
 	}
 
 	@Test
@@ -229,7 +230,7 @@ class PostWriterMediaTest {
 
 		create("COMMUNITY", new PostImages(List.of()));
 
-		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any(), any());
 	}
 
 	@Test
@@ -239,7 +240,8 @@ class PostWriterMediaTest {
 
 		update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED));
 
-		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(ADDED), USER.accountUuid());
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(ADDED),
+			USER.accountUuid(), AccountType.USER);
 	}
 
 	@Test
@@ -249,7 +251,7 @@ class PostWriterMediaTest {
 
 		update(new PostImages(List.of(KEPT)), List.of());
 
-		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any(), any());
 	}
 
 	@Test
@@ -259,7 +261,7 @@ class PostWriterMediaTest {
 
 		assertThatThrownBy(() -> update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED)))
 			.isInstanceOf(BusinessException.class);
-		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any(), any());
 	}
 
 	private Post create(String boardCode, PostImages images) {
