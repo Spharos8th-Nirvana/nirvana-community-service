@@ -212,6 +212,19 @@ class PostWriterMediaTest {
 	}
 
 	@Test
+	void 운영자가_이미지가_있는_글을_작성하면_계정_유형을_OPERATOR로_기록한다() {
+		Requester operator = new Requester(UUID.randomUUID(), AccountType.OPERATOR);
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		Post post = postWriter.create("COMMUNITY", operator, "운영자", "제목", "<p>글</p>", null,
+			PostStatus.PUBLISHED, new PostImages(List.of(KEPT)));
+
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT),
+			operator.accountUuid(), AccountType.OPERATOR);
+	}
+
+	@Test
 	void 이미지가_있는_임시저장_글도_MediaAttached를_기록한다() {
 		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
 		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
