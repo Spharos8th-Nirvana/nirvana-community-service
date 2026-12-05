@@ -18,6 +18,7 @@ import com.nirvana.community.domain.board.entity.BoardType;
 import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.board.entity.BoardCategory;
+import com.nirvana.community.domain.post.dto.CategoryPostCountRow;
 import com.nirvana.community.domain.post.dto.MyPostSummaryRow;
 import com.nirvana.community.domain.post.dto.PostDetailRow;
 import com.nirvana.community.domain.post.dto.PostSort;
@@ -145,6 +146,15 @@ public class PostQueryService {
 	public Map<Long, UUID> findPostUuidsByIds(Collection<Long> postIds) {
 		return postRepository.findAllById(postIds).stream()
 			.collect(Collectors.toMap(Post::getId, Post::getUuid));
+	}
+
+	// 다건 조회: 카테고리별 공개 글 수를 읽는다. 관리용 카테고리 목록에서 쓴다. 글이 없는 카테고리는 결과에 없다. (COM-BRD-33)
+	public Map<Long, Long> countVisiblePostsByCategoryIds(Collection<Long> categoryIds) {
+		if (categoryIds.isEmpty()) {
+			return Map.of();
+		}
+		return postRepository.countVisibleByCategoryIds(categoryIds).stream()
+			.collect(Collectors.toMap(CategoryPostCountRow::categoryId, CategoryPostCountRow::postCount));
 	}
 
 	private @Nullable BoardCategory findCategoryOf(Post post) {
