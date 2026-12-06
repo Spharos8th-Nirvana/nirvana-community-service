@@ -22,17 +22,21 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.service.ReviewQueryService;
+import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.InternalAuthTestSupport;
+import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.config.JacksonTimeConfig;
 import com.nirvana.community.global.response.PageResponse;
 
-// 후기 목록 요청의 조건 검증과 응답 모양을 확인한다. Service는 가짜라 DB가 필요 없다. (COM-REV-06, COM-REV-10)
+// 후기 목록 요청의 조건 검증, USER 확인, 응답 모양을 확인한다. Service는 가짜라 DB가 필요 없다. (COM-REV-06, COM-REV-07, COM-REV-10)
 @WebMvcTest(controllers = ReviewController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import(JacksonTimeConfig.class)
 class ReviewControllerTest {
 
+	private static final String USER_UUID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 	private static final UUID TEMPLE = UUID.randomUUID();
 	private static final UUID PROGRAM = UUID.randomUUID();
 
@@ -109,5 +113,64 @@ class ReviewControllerTest {
 				.param("programUuid", PROGRAM.toString()))
 			.andExpect(status().isOk());
 		verify(reviewQueryService).listVisibleReviews(eq(TEMPLE), eq(PROGRAM), isNull(), any());
+	}
+
+	@Test
+	void 내_후기_목록은_로그인하지_않으면_401() throws Exception {
+		mockMvc.perform(get("/api/v1/reviews/me"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+		verifyNoInteractions(reviewQueryService);
+	}
+
+	@Test
+	void 내_후기_목록은_USER가_아니면_403() throws Exception {
+		mockMvc.perform(get("/api/v1/reviews/me")
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "OPERATOR")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		verifyNoInteractions(reviewQueryService);
+	}
+
+	@Test
+	void USER가_내_후기_목록을_조회하면_숨김_여부와_예약_사찰_프로그램_UUID를_준다() throws Exception {
+		Requester user = new Requester(UUID.fromString(USER_UUID), AccountType.USER);
+		UUID postUuid = UUID.randomUUID();
+		UUID bookingUuid = UUID.randomUUID();
+		MyReviewSummaryResponse review = new MyReviewSummaryResponse(postUuid, "좋았어요", null, null,
+			LocalDateTime.of(2026, 11, 27, 5, 40), true, bookingUuid, TEMPLE, PROGRAM);
+		given(reviewQueryService.listMyReviews(eq(user), any()))
+			.willReturn(new PageResponse<>(List.of(review), 0, 20, 1, 1));
+
+		mockMvc.perform(get("/api/v1/reviews/me")
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.content[0].postUuid").value(postUuid.toString()))
+			.andExpect(jsonPath("$.data.content[0].createdAt").value("2026-11-27T05:40:00Z"))
+			.andExpect(jsonPath("$.data.content[0].hidden").value(true))
+			.andExpect(jsonPath("$.data.content[0].bookingUuid").value(bookingUuid.toString()))
+			.andExpect(jsonPath("$.data.content[0].templeUuid").value(TEMPLE.toString()))
+			.andExpect(jsonPath("$.data.content[0].programUuid").value(PROGRAM.toString()))
+			.andExpect(jsonPath("$.data.content[0].thumbnailUrl").value(nullValue()));
+	}
+
+	@Test
+	void 내_후기_목록은_대표_이미지가_있으면_대표_이미지_주소를_준다() throws Exception {
+		Requester user = new Requester(UUID.fromString(USER_UUID), AccountType.USER);
+		UUID thumbnail = UUID.randomUUID();
+		String thumbnailUrl = "https://cdn.nirvana.com/media/" + thumbnail + ".webp";
+		MyReviewSummaryResponse review = new MyReviewSummaryResponse(UUID.randomUUID(), "좋았어요", thumbnail,
+			thumbnailUrl, LocalDateTime.of(2026, 11, 27, 5, 40), false, UUID.randomUUID(), TEMPLE, PROGRAM);
+		given(reviewQueryService.listMyReviews(eq(user), any()))
+			.willReturn(new PageResponse<>(List.of(review), 0, 20, 1, 1));
+
+		mockMvc.perform(get("/api/v1/reviews/me")
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.content[0].thumbnailMediaUuid").value(thumbnail.toString()))
+			.andExpect(jsonPath("$.data.content[0].thumbnailUrl").value(thumbnailUrl));
 	}
 }

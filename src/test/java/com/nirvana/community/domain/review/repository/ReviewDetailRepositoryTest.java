@@ -14,13 +14,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
 import com.nirvana.community.domain.post.entity.Post;
+import com.nirvana.community.domain.review.dto.MyReviewSummaryRow;
 import com.nirvana.community.domain.review.dto.ReviewSummaryRow;
 import com.nirvana.community.domain.review.entity.ReviewDetail;
 import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.config.JpaAuditingConfig;
 
-// 후기 목록 쿼리(posts + reviewDetails 조인)를 H2 메모리 DB로 확인한다. (COM-REV-06, COM-REV-10)
+// 후기 목록 쿼리(posts + reviewDetails 조인)를 H2 메모리 DB로 확인한다. (COM-REV-06, COM-REV-07, COM-REV-10)
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Import(JpaAuditingConfig.class)
 class ReviewDetailRepositoryTest {
@@ -28,6 +29,7 @@ class ReviewDetailRepositoryTest {
 	private static final long REVIEW_TYPE_ID = 4L;
 	private static final long OTHER_TYPE_ID = 1L;
 	private static final Requester AUTHOR = new Requester(UUID.randomUUID(), AccountType.USER);
+	private static final Requester OTHER_AUTHOR = new Requester(UUID.randomUUID(), AccountType.USER);
 	private static final UUID TEMPLE = UUID.randomUUID();
 	private static final UUID OTHER_TEMPLE = UUID.randomUUID();
 	private static final UUID PROGRAM = UUID.randomUUID();
@@ -138,6 +140,76 @@ class ReviewDetailRepositoryTest {
 		assertThat(page.getContent()).extracting(ReviewSummaryRow::thumbnailUrl).containsExactly(thumbnailUrl, null);
 	}
 
+	@Test
+	void 내_후기는_내가_쓴_것만_작성_시각_최신순으로_주고_삭제는_빼고_숨김은_hidden으로_준다() {
+		Post older = savedReview(BASE, TEMPLE, PROGRAM);
+		Post hidden = savedReview(BASE, TEMPLE, OTHER_PROGRAM);
+		Post newest = savedReview(BASE, OTHER_TEMPLE, PROGRAM);
+		Post deleted = savedReview(BASE, TEMPLE, PROGRAM);
+		deleted.delete(AUTHOR);
+		Post othersReview = entityManager.persist(
+			Post.create(REVIEW_TYPE_ID, null, OTHER_AUTHOR, "남", "후기", "<p>글</p>", null, null, BASE));
+		entityManager.persist(ReviewDetail.create(othersReview.getId(), UUID.randomUUID(), TEMPLE, PROGRAM));
+		Post sameUuidOperator = entityManager.persist(
+			Post.create(REVIEW_TYPE_ID, null, new Requester(AUTHOR.accountUuid(), AccountType.OPERATOR), "사찰",
+				"후기", "<p>글</p>", null, null, BASE));
+		entityManager.persist(ReviewDetail.create(sameUuidOperator.getId(), UUID.randomUUID(), TEMPLE, PROGRAM));
+		entityManager.persist(
+			Post.create(OTHER_TYPE_ID, null, AUTHOR, "회원", "일반 글", "<p>글</p>", null, null, BASE));
+		entityManager.flush();
+		hide(hidden);
+		changeCreatedAt(older, BASE);
+		changeCreatedAt(hidden, BASE.plusDays(1));
+		changeCreatedAt(newest, BASE.plusDays(2));
+		entityManager.clear();
+
+		Page<MyReviewSummaryRow> page = reviewDetailRepository.findMySummaries(AUTHOR.accountUuid(),
+			AccountType.USER, FIRST_PAGE);
+
+		assertThat(page.getContent()).extracting(MyReviewSummaryRow::postUuid)
+			.containsExactly(newest.getUuid(), hidden.getUuid(), older.getUuid());
+		assertThat(page.getContent()).extracting(MyReviewSummaryRow::hidden).containsExactly(false, true, false);
+		MyReviewSummaryRow first = page.getContent().getFirst();
+		assertThat(first.createdAt()).isEqualTo(BASE.plusDays(2));
+		assertThat(first.templeUuid()).isEqualTo(OTHER_TEMPLE);
+		assertThat(first.programUuid()).isEqualTo(PROGRAM);
+		assertThat(first.bookingUuid()).isNotNull();
+		assertThat(page.getTotalElements()).isEqualTo(3);
+	}
+
+	@Test
+	void 내_후기는_작성_시각이_같으면_id_큰_것이_먼저다() {
+		Post first = savedReview(BASE, TEMPLE, PROGRAM);
+		Post second = savedReview(BASE, TEMPLE, PROGRAM);
+		changeCreatedAt(first, BASE);
+		changeCreatedAt(second, BASE);
+
+		Page<MyReviewSummaryRow> page = reviewDetailRepository.findMySummaries(AUTHOR.accountUuid(),
+			AccountType.USER, FIRST_PAGE);
+
+		assertThat(page.getContent()).extracting(MyReviewSummaryRow::postUuid)
+			.containsExactly(second.getUuid(), first.getUuid());
+	}
+
+	@Test
+	void 내_후기는_대표_이미지가_있으면_주소를_읽고_없으면_null이다() {
+		UUID thumbnail = UUID.randomUUID();
+		String thumbnailUrl = "https://cdn.nirvana.com/media/" + thumbnail + ".webp";
+		Post withoutThumbnail = savedReview(BASE, TEMPLE, PROGRAM);
+		Post withThumbnail = savedReview(BASE, TEMPLE, PROGRAM, thumbnail, thumbnailUrl);
+		changeCreatedAt(withoutThumbnail, BASE);
+		changeCreatedAt(withThumbnail, BASE.plusDays(1));
+		entityManager.clear();
+
+		Page<MyReviewSummaryRow> page = reviewDetailRepository.findMySummaries(AUTHOR.accountUuid(),
+			AccountType.USER, FIRST_PAGE);
+
+		assertThat(page.getContent()).extracting(MyReviewSummaryRow::thumbnailMediaUuid)
+			.containsExactly(thumbnail, null);
+		assertThat(page.getContent()).extracting(MyReviewSummaryRow::thumbnailUrl)
+			.containsExactly(thumbnailUrl, null);
+	}
+
 	private Post savedReview(LocalDateTime publishedAt, UUID templeUuid, UUID programUuid) {
 		return savedReview(publishedAt, templeUuid, programUuid, null, null);
 	}
@@ -149,6 +221,15 @@ class ReviewDetailRepositoryTest {
 		entityManager.persist(ReviewDetail.create(post.getId(), UUID.randomUUID(), templeUuid, programUuid));
 		entityManager.flush();
 		return post;
+	}
+
+	// 작성 시각은 Auditing이 채우므로 순서를 정하려고 직접 바꾼다.
+	private void changeCreatedAt(Post post, LocalDateTime createdAt) {
+		entityManager.getEntityManager()
+			.createQuery("update Post p set p.createdAt = :createdAt where p.id = :id")
+			.setParameter("createdAt", createdAt)
+			.setParameter("id", post.getId())
+			.executeUpdate();
 	}
 
 	// 숨김 기능이 아직 없어 컬럼을 직접 바꾼다.

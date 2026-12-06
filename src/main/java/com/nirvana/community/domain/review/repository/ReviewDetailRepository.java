@@ -9,8 +9,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.nirvana.community.domain.review.dto.MyReviewSummaryRow;
 import com.nirvana.community.domain.review.dto.ReviewSummaryRow;
 import com.nirvana.community.domain.review.entity.ReviewDetail;
+import com.nirvana.community.global.auth.AccountType;
 
 public interface ReviewDetailRepository extends JpaRepository<ReviewDetail, Long> {
 
@@ -33,4 +35,20 @@ public interface ReviewDetailRepository extends JpaRepository<ReviewDetail, Long
 	Page<ReviewSummaryRow> findVisibleSummaries(@Param("typeId") Long typeId,
 		@Param("templeUuid") @Nullable UUID templeUuid, @Param("programUuid") @Nullable UUID programUuid,
 		Pageable pageable);
+
+	// 다건 조회: 내가 쓴 후기 목록. 삭제한 후기는 빼고 숨김 후기는 넣는다. 작성 시각 최신순이다. (COM-REV-07, 4.5)
+	// reviewDetails 행이 있는 글이 후기라서 게시판으로 거르지 않는다. 정렬이 고정돼 있어 Pageable에는 page, size만 넘긴다.
+	@Query("""
+		select new com.nirvana.community.domain.review.dto.MyReviewSummaryRow(
+			p.uuid, p.title, p.thumbnailMediaUuid, p.thumbnailUrl, p.createdAt, p.hidden, r.bookingUuid,
+			r.templeUuid, r.programUuid)
+		from Post p
+			join ReviewDetail r on r.postId = p.id
+		where p.authorUuid = :authorUuid
+			and p.authorType = :authorType
+			and p.deleted = false
+		order by p.createdAt desc, p.id desc
+		""")
+	Page<MyReviewSummaryRow> findMySummaries(@Param("authorUuid") UUID authorUuid,
+		@Param("authorType") AccountType authorType, Pageable pageable);
 }
