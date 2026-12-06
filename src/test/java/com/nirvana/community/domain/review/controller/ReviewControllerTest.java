@@ -5,8 +5,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -41,7 +43,7 @@ import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 import com.nirvana.community.global.response.PageResponse;
 
-// 후기 목록 요청의 조건 검증, USER 확인, 응답 모양을 확인한다. Service는 가짜라 DB가 필요 없다. (COM-REV-04, COM-REV-06, COM-REV-07, COM-REV-08, COM-REV-10)
+// 후기 목록 요청의 조건 검증, USER 확인, 응답 모양을 확인한다. Service는 가짜라 DB가 필요 없다. (COM-REV-04, COM-REV-05, COM-REV-06, COM-REV-07, COM-REV-08, COM-REV-10)
 @WebMvcTest(controllers = ReviewController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import(JacksonTimeConfig.class)
 class ReviewControllerTest {
@@ -341,6 +343,56 @@ class ReviewControllerTest {
 				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
 				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET)
 				.contentType(MediaType.APPLICATION_JSON).content(UPDATE_BODY))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("REVIEW_NOT_FOUND"));
+	}
+
+	@Test
+	void 후기_삭제는_로그인하지_않으면_401() throws Exception {
+		mockMvc.perform(delete("/api/v1/reviews/" + UUID.randomUUID()))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+		verifyNoInteractions(reviewService);
+	}
+
+	@Test
+	void 작성자가_후기를_삭제하면_204() throws Exception {
+		UUID postUuid = UUID.randomUUID();
+
+		mockMvc.perform(delete("/api/v1/reviews/" + postUuid)
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isNoContent());
+		verify(reviewService).delete(new Requester(UUID.fromString(USER_UUID), AccountType.USER), postUuid);
+	}
+
+	@Test
+	void ADMIN도_USER_확인에_막히지_않고_후기_삭제를_부른다() throws Exception {
+		UUID postUuid = UUID.randomUUID();
+
+		mockMvc.perform(delete("/api/v1/reviews/" + postUuid)
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "ADMIN")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isNoContent());
+		verify(reviewService).delete(new Requester(UUID.fromString(USER_UUID), AccountType.ADMIN), postUuid);
+	}
+
+	@Test
+	void 후기_삭제에서_남의_후기면_403_후기가_아니면_404() throws Exception {
+		UUID othersReview = UUID.randomUUID();
+		UUID notReview = UUID.randomUUID();
+		Requester user = new Requester(UUID.fromString(USER_UUID), AccountType.USER);
+		willThrow(new BusinessException(ErrorCode.FORBIDDEN)).given(reviewService).delete(user, othersReview);
+		willThrow(new BusinessException(ErrorCode.REVIEW_NOT_FOUND)).given(reviewService).delete(user, notReview);
+
+		mockMvc.perform(delete("/api/v1/reviews/" + othersReview)
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		mockMvc.perform(delete("/api/v1/reviews/" + notReview)
+				.header("X-User-Id", USER_UUID).header("X-Account-Type", "USER")
+				.header(InternalAuthTestSupport.HEADER, InternalAuthTestSupport.SECRET))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.error.code").value("REVIEW_NOT_FOUND"));
 	}

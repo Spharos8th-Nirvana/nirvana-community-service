@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
 
 import com.nirvana.community.domain.post.dto.UpdatePostResponse;
 import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
@@ -23,7 +24,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 // 후기 API의 Swagger 문서. 경로·요청 매핑은 ReviewController에 있다.
-@Tag(name = "후기", description = "사찰별·프로그램별 후기 목록 조회, 내가 쓴 후기 목록 조회, 예약별 후기 작성 여부 조회, 후기 수정")
+@Tag(name = "후기", description = "사찰별·프로그램별 후기 목록 조회, 내가 쓴 후기 목록 조회, 예약별 후기 작성 여부 조회, 후기 수정, 후기 삭제")
 public interface ReviewControllerDocs {
 
 	@Operation(
@@ -63,4 +64,12 @@ public interface ReviewControllerDocs {
 		UUID postUuid,
 		@Parameter(hidden = true) Requester requester,
 		UpdateReviewRequest request);
+
+	@Operation(
+		summary = "후기 삭제",
+		description = "작성자 본인과 ADMIN만 삭제한다(로그인하지 않으면 401, 남의 후기 403, 후기가 아닌 글 404). "
+			+ "삭제 표시만 하며 다시 요청해도 204다. 삭제한 후기의 예약으로는 다시 쓸 수 없다. (COM-REV-05)")
+	ResponseEntity<Void> delete(
+		UUID postUuid,
+		@Parameter(hidden = true) Requester requester);
 }

@@ -67,7 +67,7 @@ public interface ReviewDetailRepository extends JpaRepository<ReviewDetail, Long
 	List<UUID> findWrittenBookingUuids(@Param("bookingUuids") Collection<UUID> bookingUuids,
 		@Param("authorUuid") UUID authorUuid, @Param("authorType") AccountType authorType);
 
-	// 단건 조회: 이 글이 후기(reviewDetails 행이 있는 글)인지. 후기 수정·삭제 전에 쓴다. 글 상태는 보지 않는다. (COM-REV-04)
+	// 단건 조회: 이 글이 후기(reviewDetails 행이 있는 글)인지. 후기 수정·삭제 전에 쓴다. 글 상태는 보지 않는다. (COM-REV-04, COM-REV-05)
 	@Query("""
 		select count(r) > 0
 		from ReviewDetail r

@@ -63,7 +63,7 @@ public class ReviewQueryService {
 			.toList();
 	}
 
-	// 단건 조회: 후기 수정·삭제 전에 후기인지 확인한다. 없는 글과 후기가 아닌 글은 404다. (COM-REV-04)
+	// 단건 조회: 후기 수정·삭제 전에 후기인지 확인한다. 없는 글과 후기가 아닌 글은 404다. (COM-REV-04, COM-REV-05)
 	public void validateReviewExists(UUID postUuid) {
 		if (!reviewDetailRepository.existsByPostUuid(postUuid)) {
 			throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND);

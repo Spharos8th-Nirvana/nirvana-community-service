@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -75,5 +77,15 @@ public class ReviewController implements ReviewControllerDocs {
 		@CurrentRequester Requester requester,
 		@Valid @RequestBody UpdateReviewRequest request) {
 		return ApiResponse.success(reviewService.update(requester, postUuid, request));
+	}
+
+	// 작성자 본인과 ADMIN이 삭제하므로 @UserOnly를 붙이지 않는다. 비회원은 요청자 확인에서 401이다.
+	@Override
+	@DeleteMapping("/api/v1/reviews/{postUuid}")
+	public ResponseEntity<Void> delete(
+		@PathVariable UUID postUuid,
+		@CurrentRequester Requester requester) {
+		reviewService.delete(requester, postUuid);
+		return ResponseEntity.noContent().build();
 	}
 }
