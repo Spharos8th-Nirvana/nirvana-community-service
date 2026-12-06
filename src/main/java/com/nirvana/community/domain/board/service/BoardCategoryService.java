@@ -1,6 +1,7 @@
 package com.nirvana.community.domain.board.service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -15,6 +16,7 @@ import com.nirvana.community.domain.board.entity.BoardCategory;
 import com.nirvana.community.domain.board.entity.BoardType;
 import com.nirvana.community.domain.board.repository.BoardCategoryRepository;
 import com.nirvana.community.domain.board.repository.BoardTypeRepository;
+import com.nirvana.community.domain.post.service.PostQueryService;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
@@ -27,6 +29,7 @@ public class BoardCategoryService {
 
 	private final BoardCategoryRepository boardCategoryRepository;
 	private final BoardTypeRepository boardTypeRepository;
+	private final PostQueryService postQueryService;
 
 	// 운영 중인 게시판의 사용 중인 카테고리만 준다. 카테고리를 쓰지 않는 게시판이면 빈 목록이다. (COM-BRD-20)
 	@Transactional(readOnly = true)
@@ -41,12 +44,16 @@ public class BoardCategoryService {
 			.toList();
 	}
 
-	// 보관된 카테고리까지 준다. 플랫폼 관리자만 본다. (COM-BRD-33)
+	// 다건 조회: 보관된 카테고리까지 글 수와 함께 준다. 글 수는 한 번의 쿼리로 센다. 플랫폼 관리자만 본다. (COM-BRD-33)
 	@Transactional(readOnly = true)
 	public List<AdminBoardCategoryResponse> getAllCategories(String boardCode) {
 		BoardType boardType = getBoardType(boardCode);
-		return boardCategoryRepository.findAllByTypeIdOrderBySortOrderAscIdAsc(boardType.getId()).stream()
-			.map(AdminBoardCategoryResponse::from)
+		List<BoardCategory> categories =
+			boardCategoryRepository.findAllByTypeIdOrderBySortOrderAscIdAsc(boardType.getId());
+		Map<Long, Long> postCounts = postQueryService.countVisiblePostsByCategoryIds(
+			categories.stream().map(BoardCategory::getId).toList());
+		return categories.stream()
+			.map(category -> AdminBoardCategoryResponse.of(category, postCounts.getOrDefault(category.getId(), 0L)))
 			.toList();
 	}
 
@@ -61,7 +68,8 @@ public class BoardCategoryService {
 		BoardCategory category = BoardCategory.create(
 			boardType.getId(), request.name(), request.sortOrder(), requester.accountUuid());
 		saveRejectingDuplicateName(category);
-		return AdminBoardCategoryResponse.from(category);
+		// 방금 만든 카테고리라 글이 없다.
+		return AdminBoardCategoryResponse.of(category, 0L);
 	}
 
 	// 이름과 순서만 바꾼다. 자기 자신의 이름은 중복으로 보지 않는다. (COM-BRD-21)
@@ -75,7 +83,7 @@ public class BoardCategoryService {
 		}
 		category.update(request.name(), request.sortOrder(), requester.accountUuid());
 		saveRejectingDuplicateName(category);
-		return AdminBoardCategoryResponse.from(category);
+		return AdminBoardCategoryResponse.of(category, countPosts(category));
 	}
 
 	// 삭제하지 않고 보관한다. (COM-BRD-22)
@@ -98,6 +106,11 @@ public class BoardCategoryService {
 		} catch (DataIntegrityViolationException exception) {
 			throw new BusinessException(ErrorCode.DUPLICATE_CATEGORY_NAME);
 		}
+	}
+
+	private long countPosts(BoardCategory category) {
+		return postQueryService.countVisiblePostsByCategoryIds(List.of(category.getId()))
+			.getOrDefault(category.getId(), 0L);
 	}
 
 	private BoardType getActiveBoardType(String boardCode) {
