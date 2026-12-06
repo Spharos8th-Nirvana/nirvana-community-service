@@ -18,6 +18,8 @@ import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
 import com.nirvana.community.domain.review.repository.ReviewDetailRepository;
 import com.nirvana.community.global.auth.Requester;
+import com.nirvana.community.global.exception.BusinessException;
+import com.nirvana.community.global.exception.ErrorCode;
 import com.nirvana.community.global.response.PageResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -59,5 +61,12 @@ public class ReviewQueryService {
 		return distinctBookingUuids.stream()
 			.map(bookingUuid -> new ReviewWrittenResponse(bookingUuid, written.contains(bookingUuid)))
 			.toList();
+	}
+
+	// 단건 조회: 후기 수정·삭제 전에 후기인지 확인한다. 없는 글과 후기가 아닌 글은 404다. (COM-REV-04)
+	public void validateReviewExists(UUID postUuid) {
+		if (!reviewDetailRepository.existsByPostUuid(postUuid)) {
+			throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND);
+		}
 	}
 }
