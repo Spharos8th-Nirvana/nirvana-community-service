@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.review.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -51,4 +53,17 @@ public interface ReviewDetailRepository extends JpaRepository<ReviewDetail, Long
 		""")
 	Page<MyReviewSummaryRow> findMySummaries(@Param("authorUuid") UUID authorUuid,
 		@Param("authorType") AccountType authorType, Pageable pageable);
+
+	// 다건 조회: 주어진 예약 중 이 작성자가 후기를 쓴 예약. 삭제·숨김 후기도 쓴 것으로 본다. (COM-REV-08)
+	// 남이 쓴 후기는 넣지 않아 그 예약에 남이 후기를 썼는지 새지 않는다.
+	@Query("""
+		select r.bookingUuid
+		from ReviewDetail r
+			join Post p on p.id = r.postId
+		where r.bookingUuid in :bookingUuids
+			and p.authorUuid = :authorUuid
+			and p.authorType = :authorType
+		""")
+	List<UUID> findWrittenBookingUuids(@Param("bookingUuids") Collection<UUID> bookingUuids,
+		@Param("authorUuid") UUID authorUuid, @Param("authorType") AccountType authorType);
 }

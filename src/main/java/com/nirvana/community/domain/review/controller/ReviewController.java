@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.review.controller;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,6 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSearchRequest;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
+import com.nirvana.community.domain.review.dto.ReviewWrittenRequest;
+import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
 import com.nirvana.community.domain.review.service.ReviewQueryService;
 import com.nirvana.community.global.auth.CurrentRequester;
 import com.nirvana.community.global.auth.Requester;
@@ -44,5 +48,14 @@ public class ReviewController implements ReviewControllerDocs {
 		@CurrentRequester Requester requester,
 		Pageable pageable) {
 		return ApiResponse.success(reviewQueryService.listMyReviews(requester, pageable));
+	}
+
+	@Override
+	@UserOnly
+	@GetMapping("/api/v1/reviews/written")
+	public ApiResponse<List<ReviewWrittenResponse>> listWritten(
+		@CurrentRequester Requester requester,
+		@Valid @ModelAttribute ReviewWrittenRequest request) {
+		return ApiResponse.success(reviewQueryService.listReviewWritten(requester, request.bookingUuids()));
 	}
 }

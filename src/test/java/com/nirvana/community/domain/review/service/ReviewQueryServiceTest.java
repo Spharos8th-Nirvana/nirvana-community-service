@@ -30,6 +30,7 @@ import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSummaryRow;
+import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
 import com.nirvana.community.domain.review.repository.ReviewDetailRepository;
 import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
@@ -112,6 +113,22 @@ class ReviewQueryServiceTest {
 		verify(reviewDetailRepository).findMySummaries(eq(user.accountUuid()), eq(AccountType.USER),
 			pageable.capture());
 		assertThat(pageable.getValue().getSort().isUnsorted()).isTrue();
+		verifyNoInteractions(boardReader, boardPermissionChecker);
+	}
+
+	@Test
+	void 작성_여부는_요청_순서대로_같은_예약은_한_번만_준다() {
+		Requester user = new Requester(UUID.randomUUID(), AccountType.USER);
+		UUID first = UUID.randomUUID();
+		UUID second = UUID.randomUUID();
+		given(reviewDetailRepository.findWrittenBookingUuids(List.of(first, second), user.accountUuid(),
+			AccountType.USER)).willReturn(List.of(second));
+
+		List<ReviewWrittenResponse> result = reviewQueryService.listReviewWritten(user,
+			List.of(first, second, first));
+
+		assertThat(result).containsExactly(
+			new ReviewWrittenResponse(first, false), new ReviewWrittenResponse(second, true));
 		verifyNoInteractions(boardReader, boardPermissionChecker);
 	}
 

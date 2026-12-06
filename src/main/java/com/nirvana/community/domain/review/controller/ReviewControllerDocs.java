@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.review.controller;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -7,6 +9,8 @@ import org.springframework.data.domain.Pageable;
 import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSearchRequest;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
+import com.nirvana.community.domain.review.dto.ReviewWrittenRequest;
+import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.PageResponse;
@@ -16,7 +20,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 // 후기 API의 Swagger 문서. 경로·요청 매핑은 ReviewController에 있다.
-@Tag(name = "후기", description = "사찰별·프로그램별 후기 목록 조회, 내가 쓴 후기 목록 조회")
+@Tag(name = "후기", description = "사찰별·프로그램별 후기 목록 조회, 내가 쓴 후기 목록 조회, 예약별 후기 작성 여부 조회")
 public interface ReviewControllerDocs {
 
 	@Operation(
@@ -38,4 +42,13 @@ public interface ReviewControllerDocs {
 	ApiResponse<PageResponse<MyReviewSummaryResponse>> listMine(
 		@Parameter(hidden = true) Requester requester,
 		@ParameterObject Pageable pageable);
+
+	@Operation(
+		summary = "예약별 후기 작성 여부 조회",
+		description = "USER만 호출할 수 있다. bookingUuids에 예약 UUID를 쉼표로 1~50개 보낸다(없거나 50개를 넘으면 400). "
+			+ "요청한 순서대로 예약마다 written을 주고, 같은 예약은 한 번만 준다. "
+			+ "내가 쓴 후기만 보며 삭제·숨김 후기도 쓴 것(true)으로 본다. (COM-REV-08)")
+	ApiResponse<List<ReviewWrittenResponse>> listWritten(
+		@Parameter(hidden = true) Requester requester,
+		@ParameterObject ReviewWrittenRequest request);
 }
