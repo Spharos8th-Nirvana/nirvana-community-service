@@ -208,7 +208,20 @@ class PostWriterMediaTest {
 		Post post = create("COMMUNITY", new PostImages(List.of(KEPT, ADDED)));
 
 		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT, ADDED),
-			USER.accountUuid());
+			USER.accountUuid(), AccountType.USER);
+	}
+
+	@Test
+	void 운영자가_이미지가_있는_글을_작성하면_계정_유형을_OPERATOR로_기록한다() {
+		Requester operator = new Requester(UUID.randomUUID(), AccountType.OPERATOR);
+		given(boardReader.getActiveBoardTypeWithShareLock("COMMUNITY")).willReturn(board("COMMUNITY", true));
+		given(postRepository.save(any())).willAnswer(invocation -> withId(invocation.getArgument(0)));
+
+		Post post = postWriter.create("COMMUNITY", operator, "운영자", "제목", "<p>글</p>", null,
+			PostStatus.PUBLISHED, new PostImages(List.of(KEPT)));
+
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT),
+			operator.accountUuid(), AccountType.OPERATOR);
 	}
 
 	@Test
@@ -219,7 +232,8 @@ class PostWriterMediaTest {
 		Post post = postWriter.create("COMMUNITY", USER, "회원", "제목", "<p>글</p>", null, PostStatus.DRAFT,
 			new PostImages(List.of(KEPT)));
 
-		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT), USER.accountUuid());
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT),
+			USER.accountUuid(), AccountType.USER);
 	}
 
 	@Test
@@ -229,7 +243,7 @@ class PostWriterMediaTest {
 
 		create("COMMUNITY", new PostImages(List.of()));
 
-		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any(), any());
 	}
 
 	@Test
@@ -239,7 +253,8 @@ class PostWriterMediaTest {
 
 		update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED));
 
-		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(ADDED), USER.accountUuid());
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(ADDED),
+			USER.accountUuid(), AccountType.USER);
 	}
 
 	@Test
@@ -249,7 +264,7 @@ class PostWriterMediaTest {
 
 		update(new PostImages(List.of(KEPT)), List.of());
 
-		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any(), any());
 	}
 
 	@Test
@@ -259,7 +274,7 @@ class PostWriterMediaTest {
 
 		assertThatThrownBy(() -> update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED)))
 			.isInstanceOf(BusinessException.class);
-		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any());
+		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any(), any());
 	}
 
 	private Post create(String boardCode, PostImages images) {

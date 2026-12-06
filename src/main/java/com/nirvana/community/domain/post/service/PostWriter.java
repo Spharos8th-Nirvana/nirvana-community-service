@@ -144,7 +144,8 @@ public class PostWriter {
 		postMediaRepository.saveAll(
 			mediaUuids.stream().map(mediaUuid -> PostMedia.of(mediaUuid, post.getId())).toList());
 		if (!mediaUuids.isEmpty()) {
-			outboxEventRecorder.recordMediaAttached(MEDIA_OWNER_TYPE, post.getUuid(), mediaUuids, actor.accountUuid());
+			outboxEventRecorder.recordMediaAttached(MEDIA_OWNER_TYPE, post.getUuid(), mediaUuids, actor.accountUuid(),
+				actor.accountType());
 		}
 	}
 

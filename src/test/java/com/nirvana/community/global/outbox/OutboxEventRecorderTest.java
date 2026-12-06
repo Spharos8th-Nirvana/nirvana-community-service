@@ -15,10 +15,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.nirvana.community.global.auth.AccountType;
+
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-// MediaAttached 기록이 미디어 서비스와 맞춘 메시지 형식으로 저장되는지 확인한다. Repository는 가짜(Mock)다. (MED-INT-02)
+// MediaAttached 기록이 팀 공통 봉투 형식으로 저장되는지 확인한다. Repository는 가짜(Mock)다. (MED-INT-02)
 @ExtendWith(MockitoExtension.class)
 class OutboxEventRecorderTest {
 
@@ -51,25 +53,39 @@ class OutboxEventRecorderTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	void 본문은_미디어_서비스가_받는_필드를_모두_담는다() {
+	void 봉투에_이벤트_정보를_담고_eventId는_아웃박스_행과_같다() {
 		OutboxEvent event = recordAndCapture();
 
-		Map<String, Object> payload = objectMapper.readValue(event.getPayload(), Map.class);
-		assertThat(payload).containsOnlyKeys("eventId", "eventType", "mediaUuids", "ownerType", "ownerUuid",
-			"actorUuid", "occurredAt");
-		assertThat(payload.get("eventId")).isEqualTo(event.getEventId().toString());
-		assertThat(payload.get("eventType")).isEqualTo("MediaAttached");
-		assertThat(payload.get("mediaUuids")).isEqualTo(List.of(FIRST.toString(), SECOND.toString()));
-		assertThat(payload.get("ownerType")).isEqualTo("POST");
-		assertThat(payload.get("ownerUuid")).isEqualTo(POST_UUID.toString());
-		assertThat(payload.get("actorUuid")).isEqualTo(ACTOR_UUID.toString());
-		String occurredAt = (String) payload.get("occurredAt");
+		Map<String, Object> envelope = objectMapper.readValue(event.getPayload(), Map.class);
+		assertThat(envelope).containsOnlyKeys("eventId", "eventType", "schemaVersion", "occurredAt", "producer",
+			"payload");
+		assertThat(envelope.get("eventId")).isEqualTo(event.getEventId().toString());
+		assertThat(envelope.get("eventType")).isEqualTo("MediaAttached");
+		assertThat(envelope.get("schemaVersion")).isEqualTo(1);
+		assertThat(envelope.get("producer")).isEqualTo("community-service");
+		String occurredAt = (String) envelope.get("occurredAt");
 		assertThat(occurredAt).matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
 		assertThat(Instant.parse(occurredAt)).isBeforeOrEqualTo(Instant.now());
 	}
 
+	@Test
+	@SuppressWarnings("unchecked")
+	void payload는_미디어_서비스가_받는_필드를_모두_담는다() {
+		OutboxEvent event = recordAndCapture();
+
+		Map<String, Object> envelope = objectMapper.readValue(event.getPayload(), Map.class);
+		Map<String, Object> payload = (Map<String, Object>) envelope.get("payload");
+		assertThat(payload).containsOnlyKeys("mediaUuids", "ownerType", "ownerUuid", "actorUuid", "actorType");
+		assertThat(payload.get("mediaUuids")).isEqualTo(List.of(FIRST.toString(), SECOND.toString()));
+		assertThat(payload.get("ownerType")).isEqualTo("POST");
+		assertThat(payload.get("ownerUuid")).isEqualTo(POST_UUID.toString());
+		assertThat(payload.get("actorUuid")).isEqualTo(ACTOR_UUID.toString());
+		assertThat(payload.get("actorType")).isEqualTo("USER");
+	}
+
 	private OutboxEvent recordAndCapture() {
-		outboxEventRecorder.recordMediaAttached("POST", POST_UUID, List.of(FIRST, SECOND), ACTOR_UUID);
+		outboxEventRecorder.recordMediaAttached("POST", POST_UUID, List.of(FIRST, SECOND), ACTOR_UUID,
+			AccountType.USER);
 		ArgumentCaptor<OutboxEvent> saved = ArgumentCaptor.forClass(OutboxEvent.class);
 		verify(outboxEventRepository).save(saved.capture());
 		return saved.getValue();

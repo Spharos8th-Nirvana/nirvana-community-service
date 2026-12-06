@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nirvana.community.global.auth.AccountType;
+
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
 
@@ -19,22 +21,31 @@ import tools.jackson.databind.ObjectMapper;
 public class OutboxEventRecorder {
 
 	public static final String MEDIA_ATTACHED = "MediaAttached";
+	static final String PRODUCER = "community-service";
+	static final int SCHEMA_VERSION = 1;
 
 	private final OutboxEventRepository outboxEventRepository;
 	private final ObjectMapper objectMapper;
 
 	// 대상(글 등)에 미디어를 새로 붙였다고 기록한다. 미디어 서비스가 파일을 TEMP에서 ATTACHED로 바꾼다. (MED-INT-02, MED-ATT-01)
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void recordMediaAttached(String ownerType, UUID ownerUuid, List<UUID> mediaUuids, UUID actorUuid) {
+	public void recordMediaAttached(String ownerType, UUID ownerUuid, List<UUID> mediaUuids, UUID actorUuid,
+		AccountType actorType) {
 		UUID eventId = UUID.randomUUID();
-		MediaAttachedPayload payload = new MediaAttachedPayload(eventId, MEDIA_ATTACHED, mediaUuids, ownerType,
-			ownerUuid, actorUuid, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString());
+		EventEnvelope envelope = new EventEnvelope(eventId, MEDIA_ATTACHED, SCHEMA_VERSION,
+			Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), PRODUCER,
+			new MediaAttachedPayload(mediaUuids, ownerType, ownerUuid, actorUuid, actorType));
 		outboxEventRepository.save(OutboxEvent.pending(eventId, ownerType, ownerUuid, MEDIA_ATTACHED,
-			objectMapper.writeValueAsString(payload), LocalDateTime.now()));
+			objectMapper.writeValueAsString(envelope), LocalDateTime.now()));
 	}
 
-	// 미디어 서비스(media-lifecycle 수신)와 맞춘 메시지 형식. occurredAt은 UTC 초 단위(예: 2026-11-30T12:00:00Z)다.
-	record MediaAttachedPayload(UUID eventId, String eventType, List<UUID> mediaUuids, String ownerType,
-		UUID ownerUuid, UUID actorUuid, String occurredAt) {
+	// 팀 공통 이벤트 봉투. eventId는 outbox 행의 eventId와 같고, occurredAt은 UTC 초 단위(예: 2026-12-05T03:00:00Z)다.
+	record EventEnvelope(UUID eventId, String eventType, int schemaVersion, String occurredAt, String producer,
+		Object payload) {
+	}
+
+	// MediaAttached의 payload. 미디어 서비스(media-lifecycle 수신)와 맞춘 필드다.
+	record MediaAttachedPayload(List<UUID> mediaUuids, String ownerType, UUID ownerUuid, UUID actorUuid,
+		AccountType actorType) {
 	}
 }

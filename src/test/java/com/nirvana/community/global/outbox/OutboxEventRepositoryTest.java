@@ -19,6 +19,7 @@ import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.config.JpaAuditingConfig;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -63,7 +64,8 @@ class OutboxEventRepositoryTest {
 	void 트랜잭션_안에서_기록하면_생성_시각이_채워진_PENDING이_남는다() {
 		UUID postUuid = UUID.randomUUID();
 
-		outboxEventRecorder.recordMediaAttached("POST", postUuid, List.of(UUID.randomUUID()), UUID.randomUUID());
+		outboxEventRecorder.recordMediaAttached("POST", postUuid, List.of(UUID.randomUUID()), UUID.randomUUID(),
+			AccountType.USER);
 		entityManager.flush();
 		entityManager.clear();
 
@@ -78,7 +80,7 @@ class OutboxEventRepositoryTest {
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	void 트랜잭션_밖에서_기록하면_실패한다() {
 		assertThatThrownBy(() -> outboxEventRecorder.recordMediaAttached("POST", UUID.randomUUID(),
-			List.of(UUID.randomUUID()), UUID.randomUUID()))
+			List.of(UUID.randomUUID()), UUID.randomUUID(), AccountType.USER))
 			.isInstanceOf(IllegalTransactionStateException.class);
 		assertThat(outboxEventRepository.count()).isZero();
 	}
