@@ -63,6 +63,19 @@ class OutboxEventDispatcherTest {
 	}
 
 	@Test
+	void MediaDetached도_media_lifecycle_토픽으로_같은_키를_써서_보낸다() {
+		OutboxEvent event = OutboxEvent.pending(UUID.randomUUID(), "POST", UUID.randomUUID(),
+			OutboxEventRecorder.MEDIA_DETACHED, "{\"eventType\":\"MediaDetached\"}", LocalDateTime.now());
+		givenDue(event);
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		verify(kafkaTemplate).send(TOPIC, "POST:" + event.getAggregateUuid(), "{\"eventType\":\"MediaDetached\"}");
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
+	}
+
+	@Test
 	void 한_이벤트가_실패해도_다음_이벤트는_보낸다() {
 		OutboxEvent failing = mediaAttached("{\"n\":1}");
 		OutboxEvent next = mediaAttached("{\"n\":2}");

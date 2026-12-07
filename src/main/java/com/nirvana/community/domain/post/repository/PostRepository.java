@@ -28,7 +28,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	// 단건 조회: 게시글 상세·수정·삭제에서 쓴다. 상태·숨김·삭제와 관계없이 읽는다. 누가 볼 수 있는지는 Post가 판단한다. (COM-PST-23, 4.5)
 	Optional<Post> findByUuid(UUID uuid);
 
-	// 단건 조회: 글 수정에서 쓴다. 같은 글의 수정이 겹치지 않게 행을 잠그고 읽어 본문과 이미지 연결을 함께 맞춘다. (COM-PST-31)
+	// 단건 조회: 글 수정·삭제에서 쓴다. 같은 글의 수정·삭제가 겹치지 않게 행을 잠그고 읽어 본문과 이미지 연결을 함께 맞춘다. (COM-PST-31)
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select p from Post p where p.uuid = :uuid")
 	Optional<Post> findByUuidWithWriteLock(@Param("uuid") UUID uuid);

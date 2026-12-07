@@ -86,7 +86,7 @@ public class PostService {
 		return UpdatePostResponse.from(post);
 	}
 
-	// (트랜잭션) 확인과 삭제 표시. (COM-PST-09, COM-PST-15)
+	// (트랜잭션) 확인과 삭제 표시, 붙어 있던 이미지의 MediaDetached 기록. (COM-PST-09, COM-PST-15, MED-INT-02)
 	public void delete(Requester requester, UUID postUuid) {
 		postWriter.delete(postUuid, requester);
 	}

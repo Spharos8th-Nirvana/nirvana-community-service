@@ -74,7 +74,7 @@ community:
       # 아웃박스 발송기를 켠다. 끄면 이벤트는 PENDING으로 쌓였다가 켠 뒤에 보내진다. (MED-INT-02)
       enabled: ${OUTBOX_DISPATCH_ENABLED:true}
     topics:
-      # MediaAttached를 보내는 토픽. 미디어 서비스의 MEDIA_LIFECYCLE_TOPIC과 같아야 한다.
+      # MediaAttached·MediaDetached를 보내는 토픽. 미디어 서비스의 MEDIA_LIFECYCLE_TOPIC과 같아야 한다.
       media-lifecycle: ${MEDIA_LIFECYCLE_TOPIC:media-lifecycle}
   # Member의 닉네임 변경(UserProfileUpdated)을 받아 작성자 이름을 맞춘다. (COM-INT-01)
   author-nickname:

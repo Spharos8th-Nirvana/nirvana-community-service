@@ -3,6 +3,7 @@ package com.nirvana.community.global.outbox;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -30,6 +31,8 @@ public class OutboxEventDispatcher {
 	private static final String DISPATCH_DELAY = "${community.outbox.dispatch.fixed-delay:PT1S}";
 	// 한 번에 읽어 보내는 이벤트 수.
 	private static final int BATCH_SIZE = 100;
+	private static final Set<String> MEDIA_LIFECYCLE_EVENT_TYPES = Set.of(OutboxEventRecorder.MEDIA_ATTACHED,
+		OutboxEventRecorder.MEDIA_DETACHED);
 	// 보낸 결과를 기다리는 시간. producer의 max.block.ms(2초) + delivery.timeout.ms(6초)보다 길게 둔다.
 	private static final Duration SEND_TIMEOUT = Duration.ofSeconds(10);
 
@@ -124,9 +127,9 @@ public class OutboxEventDispatcher {
 			describe(failure));
 	}
 
-	// 지금 이벤트 종류는 MediaAttached 하나다. (MED-INT-02 media-lifecycle)
+	// 연결과 해제는 같은 media-lifecycle 토픽으로 보낸다. (MED-INT-02)
 	private String topicOf(OutboxEvent event) {
-		if (!OutboxEventRecorder.MEDIA_ATTACHED.equals(event.getEventType())) {
+		if (!MEDIA_LIFECYCLE_EVENT_TYPES.contains(event.getEventType())) {
 			throw new IllegalStateException("토픽이 정해지지 않은 이벤트 종류다: " + event.getEventType());
 		}
 		return mediaLifecycleTopic;

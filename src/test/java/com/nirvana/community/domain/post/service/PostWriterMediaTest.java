@@ -40,7 +40,7 @@ import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 import com.nirvana.community.global.outbox.OutboxEventRecorder;
 
-// 글 저장 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지·주소 저장, MediaAttached 기록)을 확인한다.
+// 글 저장·삭제 트랜잭션의 이미지 규칙(게시판 허용, 연결 저장·해제, 확인하지 않은 새 이미지 거절, 대표 이미지·주소 저장, MediaAttached·MediaDetached 기록)을 확인한다.
 // Repository는 가짜(Mock)다. (COM-PST-30, COM-PST-31, COM-PST-32, MED-INT-02)
 @ExtendWith(MockitoExtension.class)
 class PostWriterMediaTest {
@@ -275,6 +275,103 @@ class PostWriterMediaTest {
 		assertThatThrownBy(() -> update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED)))
 			.isInstanceOf(BusinessException.class);
 		verify(outboxEventRecorder, never()).recordMediaAttached(anyString(), any(), anyList(), any(), any());
+	}
+
+	@Test
+	void 수정에서_빠진_이미지만_MediaDetached에_담는다() {
+		Post post = givenEditablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, REMOVED));
+
+		update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED));
+
+		verify(outboxEventRecorder).recordMediaDetached("POST", post.getUuid(), List.of(REMOVED),
+			USER.accountUuid(), AccountType.USER);
+	}
+
+	@Test
+	void 수정에서_빠진_이미지가_없으면_MediaDetached를_기록하지_않는다() {
+		givenEditablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT));
+
+		update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED));
+
+		verify(outboxEventRecorder, never()).recordMediaDetached(anyString(), any(), anyList(), any(), any());
+	}
+
+	@Test
+	void 그사이_연결이_바뀌어_거절하면_MediaDetached도_기록하지_않는다() {
+		givenEditablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(REMOVED));
+
+		assertThatThrownBy(() -> update(new PostImages(List.of(KEPT, ADDED)), List.of(ADDED)))
+			.isInstanceOf(BusinessException.class);
+		verify(outboxEventRecorder, never()).recordMediaDetached(anyString(), any(), anyList(), any(), any());
+	}
+
+	@Test
+	void 삭제하면_붙어_있던_이미지_전체로_MediaDetached를_기록한다() {
+		Post post = givenDeletablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT, REMOVED));
+
+		postWriter.delete(post.getUuid(), USER);
+
+		assertThat(post.isDeleted()).isTrue();
+		verify(outboxEventRecorder).recordMediaDetached("POST", post.getUuid(), List.of(KEPT, REMOVED),
+			USER.accountUuid(), AccountType.USER);
+	}
+
+	@Test
+	void ADMIN이_남의_글을_삭제하면_행위자를_ADMIN으로_기록한다() {
+		Requester admin = new Requester(UUID.randomUUID(), AccountType.ADMIN);
+		Post post = givenDeletablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of(KEPT));
+
+		postWriter.delete(post.getUuid(), admin);
+
+		verify(outboxEventRecorder).recordMediaDetached("POST", post.getUuid(), List.of(KEPT),
+			admin.accountUuid(), AccountType.ADMIN);
+	}
+
+	@Test
+	void 이미지가_없는_글을_삭제하면_MediaDetached를_기록하지_않는다() {
+		Post post = givenDeletablePost();
+		given(postMediaRepository.findMediaUuidsByPostId(POST_ID)).willReturn(List.of());
+
+		postWriter.delete(post.getUuid(), USER);
+
+		assertThat(post.isDeleted()).isTrue();
+		verify(outboxEventRecorder, never()).recordMediaDetached(anyString(), any(), anyList(), any(), any());
+	}
+
+	@Test
+	void 이미_삭제된_글을_다시_삭제하면_MediaDetached를_다시_기록하지_않는다() {
+		Post post = givenDeletablePost();
+		post.delete(USER);
+
+		postWriter.delete(post.getUuid(), USER);
+
+		assertThat(post.isDeleted()).isTrue();
+		verify(postMediaRepository, never()).findMediaUuidsByPostId(anyLong());
+		verify(outboxEventRecorder, never()).recordMediaDetached(anyString(), any(), anyList(), any(), any());
+	}
+
+	@Test
+	void 남의_글은_삭제하지_못하고_MediaDetached도_기록하지_않는다() {
+		Requester other = new Requester(UUID.randomUUID(), AccountType.USER);
+		Post post = givenDeletablePost();
+
+		assertThatThrownBy(() -> postWriter.delete(post.getUuid(), other))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.FORBIDDEN);
+		verify(outboxEventRecorder, never()).recordMediaDetached(anyString(), any(), anyList(), any(), any());
+	}
+
+	private Post givenDeletablePost() {
+		Post post = withId(Post.create(BOARD_ID, null, USER, "회원", "제목", "<p>글</p>", null, null,
+			LocalDateTime.now()));
+		given(postRepository.findByUuidWithWriteLock(post.getUuid())).willReturn(Optional.of(post));
+		return post;
 	}
 
 	private Post create(String boardCode, PostImages images) {
