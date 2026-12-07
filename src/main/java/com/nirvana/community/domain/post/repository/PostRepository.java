@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.post.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,6 +13,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.nirvana.community.domain.post.dto.CategoryPostCountRow;
 import com.nirvana.community.domain.post.dto.MyPostSummaryRow;
 import com.nirvana.community.domain.post.dto.PostSummaryRow;
 import com.nirvana.community.domain.post.entity.Post;
@@ -89,4 +92,16 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	Page<MyPostSummaryRow> findMySummaries(@Param("authorUuid") UUID authorUuid,
 		@Param("authorType") AccountType authorType, @Param("status") @Nullable PostStatus status,
 		Pageable pageable);
+
+	// 다건 조회: 카테고리별 공개 글 수를 한 번에 센다. 거르는 조건은 findVisibleSummaries와 같다. 글이 없는 카테고리는 행이 없다. (COM-BRD-33)
+	@Query("""
+		select new com.nirvana.community.domain.post.dto.CategoryPostCountRow(p.categoryId, count(p))
+		from Post p
+		where p.categoryId in :categoryIds
+			and p.status = com.nirvana.community.domain.post.entity.PostStatus.PUBLISHED
+			and p.hidden = false
+			and p.deleted = false
+		group by p.categoryId
+		""")
+	List<CategoryPostCountRow> countVisibleByCategoryIds(@Param("categoryIds") Collection<Long> categoryIds);
 }

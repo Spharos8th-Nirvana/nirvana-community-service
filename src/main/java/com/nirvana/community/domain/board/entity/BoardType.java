@@ -18,8 +18,8 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BoardType extends BaseTimeEntity {
 
-	// 리뷰 게시판 코드. 리뷰는 일반 글 작성으로 쓸 수 없다. (COM-PST-11)
-	private static final String REVIEW_CODE = "REVIEW";
+	// 리뷰 게시판 코드. 리뷰는 일반 글 작성으로 쓸 수 없다(COM-PST-11). 후기 목록도 이 게시판을 읽는다(COM-REV-06).
+	public static final String REVIEW_CODE = "REVIEW";
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
