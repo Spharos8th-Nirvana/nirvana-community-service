@@ -1,5 +1,12 @@
 package com.nirvana.community.domain.comment.controller;
 
+import com.nirvana.internalauth.AccountType;
+
+import com.nirvana.internalauth.PublicAccess;
+import com.nirvana.internalauth.RequireAccountType;
+import com.nirvana.internalauth.CurrentAccount;
+import com.nirvana.internalauth.LoginAccount;
+
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -20,7 +27,6 @@ import com.nirvana.community.domain.comment.dto.CreateCommentResponse;
 import com.nirvana.community.domain.comment.dto.UpdateCommentRequest;
 import com.nirvana.community.domain.comment.dto.UpdateCommentResponse;
 import com.nirvana.community.domain.comment.service.CommentService;
-import com.nirvana.community.global.auth.CurrentRequester;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.PageResponse;
@@ -36,38 +42,46 @@ public class CommentController implements CommentControllerDocs {
 	private final CommentService commentService;
 
 	@Override
+	@RequireAccountType({AccountType.USER, AccountType.OPERATOR, AccountType.ADMIN})
 	@PostMapping("/api/v1/posts/{postUuid}/comments")
 	public ResponseEntity<ApiResponse<CreateCommentResponse>> create(
 		@PathVariable UUID postUuid,
-		@CurrentRequester Requester requester,
+		@LoginAccount CurrentAccount account,
 		@Valid @RequestBody CreateCommentRequest request) {
+		Requester requester = Requester.from(account);
 		CreateCommentResponse response = commentService.create(requester, postUuid, request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
 	}
 
 	@Override
+	@PublicAccess
 	@GetMapping("/api/v1/posts/{postUuid}/comments")
 	public ApiResponse<PageResponse<CommentResponse>> list(
 		@PathVariable UUID postUuid,
-		@CurrentRequester(required = false) @Nullable Requester requester,
+		@LoginAccount(required = false) @Nullable CurrentAccount account,
 		Pageable pageable) {
+		Requester requester = Requester.from(account);
 		return ApiResponse.success(commentService.list(postUuid, requester, pageable));
 	}
 
 	@Override
+	@RequireAccountType({AccountType.USER, AccountType.OPERATOR, AccountType.ADMIN})
 	@PatchMapping("/api/v1/comments/{commentUuid}")
 	public ApiResponse<UpdateCommentResponse> update(
 		@PathVariable UUID commentUuid,
-		@CurrentRequester Requester requester,
+		@LoginAccount CurrentAccount account,
 		@Valid @RequestBody UpdateCommentRequest request) {
+		Requester requester = Requester.from(account);
 		return ApiResponse.success(commentService.update(requester, commentUuid, request));
 	}
 
 	@Override
+	@RequireAccountType({AccountType.USER, AccountType.OPERATOR, AccountType.ADMIN})
 	@DeleteMapping("/api/v1/comments/{commentUuid}")
 	public ResponseEntity<Void> delete(
 		@PathVariable UUID commentUuid,
-		@CurrentRequester Requester requester) {
+		@LoginAccount CurrentAccount account) {
+		Requester requester = Requester.from(account);
 		commentService.delete(requester, commentUuid);
 		return ResponseEntity.noContent().build();
 	}

@@ -31,6 +31,7 @@ import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
 // Controller만 띄워 요청 검증과 응답 형식을 확인한다. Service는 가짜로 바꾼다. DB가 필요 없다.
+@org.springframework.boot.autoconfigure.ImportAutoConfiguration(com.nirvana.internalauth.InternalAuthConfiguration.class)
 @WebMvcTest(controllers = AdminBoardTypeController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 class AdminBoardTypeControllerTest {
 

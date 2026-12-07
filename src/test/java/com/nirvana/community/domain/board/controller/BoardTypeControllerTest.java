@@ -21,6 +21,7 @@ import com.nirvana.community.global.auth.InternalAuthTestSupport;
 import com.nirvana.community.global.auth.Requester;
 
 // Controller만 띄운다. Service는 가짜로 바꾼다. DB가 필요 없다.
+@org.springframework.boot.autoconfigure.ImportAutoConfiguration(com.nirvana.internalauth.InternalAuthConfiguration.class)
 @WebMvcTest(controllers = BoardTypeController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 class BoardTypeControllerTest {
 

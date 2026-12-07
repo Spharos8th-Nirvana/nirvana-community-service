@@ -1,5 +1,7 @@
 package com.nirvana.community.global.media;
 
+import com.nirvana.internalauth.InternalAuthFilter;
+
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -32,18 +34,21 @@ public class HttpMediaClient implements MediaClient {
 	private static final Duration READ_TIMEOUT = Duration.ofSeconds(3);
 
 	private final RestClient restClient;
+	private final String internalToken;
 
 	@Autowired
-	public HttpMediaClient(@Value("${community.media.service-url}") String serviceUrl) {
+	public HttpMediaClient(@Value("${community.media.service-url}") String serviceUrl,
+		@Value("${INTERNAL_TOKEN_SECRET}") String internalToken) {
 		this(RestClient.builder()
 			.baseUrl(serviceUrl)
 			.requestFactory(timeoutRequestFactory())
-			.build());
+			.build(), internalToken);
 	}
 
 	// 테스트가 가짜 서버에 묶은 RestClient를 넣을 때 쓴다.
-	HttpMediaClient(RestClient restClient) {
+	HttpMediaClient(RestClient restClient, String internalToken) {
 		this.restClient = restClient;
+		this.internalToken = internalToken;
 	}
 
 	@Override
@@ -58,6 +63,7 @@ public class HttpMediaClient implements MediaClient {
 		try {
 			response = restClient.post()
 				.uri(ATTACHABILITY_CHECK_PATH)
+				.header(InternalAuthFilter.INTERNAL_TOKEN, internalToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(request)
 				.retrieve()

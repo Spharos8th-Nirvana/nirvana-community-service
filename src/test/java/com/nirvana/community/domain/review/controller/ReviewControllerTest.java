@@ -44,6 +44,7 @@ import com.nirvana.community.global.exception.ErrorCode;
 import com.nirvana.community.global.response.PageResponse;
 
 // 후기 목록 요청의 조건 검증, USER 확인, 응답 모양을 확인한다. Service는 가짜라 DB가 필요 없다. (COM-REV-04, COM-REV-05, COM-REV-06, COM-REV-07, COM-REV-08, COM-REV-10)
+@org.springframework.boot.autoconfigure.ImportAutoConfiguration(com.nirvana.internalauth.InternalAuthConfiguration.class)
 @WebMvcTest(controllers = ReviewController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import(JacksonTimeConfig.class)
 class ReviewControllerTest {
