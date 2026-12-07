@@ -39,6 +39,16 @@ spring:
         max.block.ms: 2000
         request.timeout.ms: 3000
         delivery.timeout.ms: 6000
+    # 이벤트 수신. JSON 검사는 리스너가 직접 하려고 값을 문자열로 받는다.
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # 처리를 마친 메시지만 커밋한다. 처음 붙는 그룹은 토픽의 처음부터 읽는다.
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+    listener:
+      # 메시지 한 건을 처리할 때마다 커밋한다.
+      ack-mode: record
 
 # Mongo·Redis 연결도 health 판정에 넣는다. 둘 중 하나라도 끊기면 /actuator/health가 DOWN(503)이다.
 management:
@@ -66,6 +76,14 @@ community:
     topics:
       # MediaAttached·MediaDetached를 보내는 토픽. 미디어 서비스의 MEDIA_LIFECYCLE_TOPIC과 같아야 한다.
       media-lifecycle: ${MEDIA_LIFECYCLE_TOPIC:media-lifecycle}
+  # Member의 닉네임 변경(UserProfileUpdated)을 받아 작성자 이름을 맞춘다. (COM-INT-01)
+  author-nickname:
+    # 닉네임 변경 수신을 켠다. 끄면 Kafka에 접속하지 않고, 메시지는 켠 뒤에 이어서 읽는다.
+    listener-enabled: ${AUTHOR_NICKNAME_LISTENER_ENABLED:true}
+    group-id: community-author-nickname
+    topic: ${USER_PROFILE_UPDATED_TOPIC:nirvana.member.user-profile-updated}
+    # 전환 기간용. Member가 지금 평면 형식으로 보내는 옛 토픽이다. Member가 새 토픽으로 옮기면 지운다.
+    legacy-topic: ${LEGACY_PROFILE_UPDATED_TOPIC:nirvana.member.profile-updated}
 ---
 spring:
   config:
@@ -164,3 +182,6 @@ community:
     dispatch:
       # 서버에 아직 Kafka가 없어 발송기를 기본으로 끈다. Kafka를 붙이면 env에 OUTBOX_DISPATCH_ENABLED=true를 넣는다.
       enabled: ${OUTBOX_DISPATCH_ENABLED:false}
+  author-nickname:
+    # 서버에 아직 Kafka가 없어 수신을 기본으로 끈다. Kafka를 붙이면 env에 AUTHOR_NICKNAME_LISTENER_ENABLED=true를 넣는다.
+    listener-enabled: ${AUTHOR_NICKNAME_LISTENER_ENABLED:false}
