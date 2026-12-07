@@ -7,7 +7,8 @@ import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.nirvana.community.global.auth.CurrentRequester;
+import com.nirvana.internalauth.InternalAuthFilter;
+import com.nirvana.internalauth.LoginAccount;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -19,9 +20,9 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 @Configuration
 public class OpenApiConfig {
 
-	// global.auth.RequesterHeaders의 헤더 이름과 같아야 한다. 그 상수는 패키지 전용이라 여기 따로 둔다.
-	private static final String USER_ID_HEADER = "X-User-Id";
-	private static final String ACCOUNT_TYPE_HEADER = "X-Account-Type";
+	// 공통 인증 필터와 같은 헤더 이름을 사용한다.
+	private static final String USER_ID_HEADER = InternalAuthFilter.USER_ID;
+	private static final String ACCOUNT_TYPE_HEADER = InternalAuthFilter.ACCOUNT_TYPE;
 
 	@Bean
 	public OpenAPI communityOpenApi() {
@@ -37,13 +38,13 @@ public class OpenApiConfig {
 			.addSecurityItem(authHeaders());
 	}
 
-	// 비회원도 부를 수 있는 API(@CurrentRequester(required = false))는 인증 헤더를 선택으로 표시한다.
+	// 비회원도 부를 수 있는 API(@LoginAccount(required = false))는 인증 헤더를 선택으로 표시한다.
 	// 빈 요구사항({})이 함께 있으면 OpenAPI에서 "헤더 없이도 호출 가능"이라는 뜻이다.
 	@Bean
 	public OperationCustomizer optionalAuthForGuestApi() {
 		return (operation, handlerMethod) -> {
 			boolean guestAllowed = Arrays.stream(handlerMethod.getMethodParameters())
-				.map(parameter -> parameter.getParameterAnnotation(CurrentRequester.class))
+				.map(parameter -> parameter.getParameterAnnotation(LoginAccount.class))
 				.anyMatch(annotation -> annotation != null && !annotation.required());
 			if (guestAllowed) {
 				operation.setSecurity(List.of(new SecurityRequirement(), authHeaders()));
