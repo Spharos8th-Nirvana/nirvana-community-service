@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 // 최근 바뀐 닉네임으로 회원이 쓴 글·댓글의 authorName을 맞춘다. 화면은 authorName을 읽는다. (COM-INT-01)
 // 대소문자·악센트만 바뀐 닉네임도 반영하려고 같은 값인지 비교하지 않고 다시 쓴다(ai_ci 정렬은 둘을 같게 본다).
 // 같은 회원을 여러 번 돌아도 결과는 같다. 앱이 lookback보다 오래 꺼져 있었으면 그 사이 변경은 빠진다.
+// 한계: 마지막 닉네임 변경 후 lookback이 지나 새로 쓴 글·댓글은 작성 시 이름(TemporaryAuthorNameProvider)으로 남는다(작성 시 Member 조회는 범위 밖).
 @Slf4j
 @Component
 public class AuthorNameSyncScheduler {
