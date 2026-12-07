@@ -80,7 +80,6 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 		set c.authorName = :authorName, c.updatedAt = c.updatedAt
 		where c.authorUuid = :authorUuid
 			and c.authorType = com.nirvana.community.global.auth.AccountType.USER
-			and c.authorName <> :authorName
 		""")
 	int updateUserAuthorName(@Param("authorUuid") UUID authorUuid, @Param("authorName") String authorName);
 }

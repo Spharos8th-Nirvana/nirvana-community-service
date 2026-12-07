@@ -61,7 +61,7 @@ public class CommentWriter {
 		return Optional.of(postQueryService.getPostUuid(comment.getPostId()));
 	}
 
-	// 회원(USER)이 쓴 댓글의 작성자 이름을 닉네임으로 맞추고 바뀐 댓글 수를 돌려준다. (COM-INT-01)
+	// 회원(USER)이 쓴 댓글의 작성자 이름을 닉네임으로 맞추고 대상 댓글 수를 돌려준다. (COM-INT-01)
 	@Transactional
 	public int syncUserAuthorName(UUID authorUuid, String nickname) {
 		return commentRepository.updateUserAuthorName(authorUuid, nickname);

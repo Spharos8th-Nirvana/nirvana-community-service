@@ -113,7 +113,6 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 		set p.authorName = :authorName, p.updatedAt = p.updatedAt
 		where p.authorUuid = :authorUuid
 			and p.authorType = com.nirvana.community.global.auth.AccountType.USER
-			and p.authorName <> :authorName
 		""")
 	int updateUserAuthorName(@Param("authorUuid") UUID authorUuid, @Param("authorName") String authorName);
 }

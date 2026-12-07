@@ -53,10 +53,13 @@ class PostRepositoryAuthorNameTest {
 	}
 
 	@Test
-	void 이미_같은_이름이면_바꾸지_않는다() {
-		savePost(USER, "새닉네임");
+	void 대소문자만_바뀐_닉네임도_반영한다() {
+		Post mine = savePost(USER, "minji");
 
-		assertThat(postRepository.updateUserAuthorName(AUTHOR_UUID, "새닉네임")).isZero();
+		postRepository.updateUserAuthorName(AUTHOR_UUID, "Minji");
+
+		entityManager.clear();
+		assertThat(postRepository.findById(mine.getId()).orElseThrow().getAuthorName()).isEqualTo("Minji");
 	}
 
 	@Test

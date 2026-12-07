@@ -16,7 +16,8 @@ import com.nirvana.community.domain.post.service.PostWriter;
 import lombok.extern.slf4j.Slf4j;
 
 // 최근 바뀐 닉네임으로 회원이 쓴 글·댓글의 authorName을 맞춘다. 화면은 authorName을 읽는다. (COM-INT-01)
-// 이미 맞는 행은 건드리지 않아 같은 회원을 여러 번 돌아도 된다. 앱이 lookback보다 오래 꺼져 있었으면 그 사이 변경은 빠진다.
+// 대소문자·악센트만 바뀐 닉네임도 반영하려고 같은 값인지 비교하지 않고 다시 쓴다(ai_ci 정렬은 둘을 같게 본다).
+// 같은 회원을 여러 번 돌아도 결과는 같다. 앱이 lookback보다 오래 꺼져 있었으면 그 사이 변경은 빠진다.
 @Slf4j
 @Component
 public class AuthorNameSyncScheduler {
@@ -54,8 +55,7 @@ public class AuthorNameSyncScheduler {
 			posts += postWriter.syncUserAuthorName(userNickname.getUserUuid(), userNickname.getNickname());
 			comments += commentWriter.syncUserAuthorName(userNickname.getUserUuid(), userNickname.getNickname());
 		}
-		if (posts > 0 || comments > 0) {
-			log.info("작성자 이름 동기화. users={}, posts={}, comments={}", changed.size(), posts, comments);
-		}
+		// 같은 회원을 lookback 동안 매번 다시 쓰므로 INFO로 남기지 않는다.
+		log.debug("작성자 이름 동기화. users={}, posts={}, comments={}", changed.size(), posts, comments);
 	}
 }
