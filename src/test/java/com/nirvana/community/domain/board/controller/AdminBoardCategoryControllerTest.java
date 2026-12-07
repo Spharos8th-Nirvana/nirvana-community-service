@@ -20,6 +20,7 @@ import com.nirvana.community.domain.board.service.BoardCategoryService;
 import com.nirvana.community.global.auth.InternalAuthTestSupport;
 
 // 관리용 카테고리 목록 응답에 게시글 수가 담기는지 확인한다. Service는 가짜다. (COM-BRD-33)
+@org.springframework.boot.autoconfigure.ImportAutoConfiguration(com.nirvana.internalauth.InternalAuthConfiguration.class)
 @WebMvcTest(controllers = AdminBoardCategoryController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 class AdminBoardCategoryControllerTest {
 

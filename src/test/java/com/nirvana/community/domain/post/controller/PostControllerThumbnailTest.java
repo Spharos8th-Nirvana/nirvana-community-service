@@ -26,6 +26,7 @@ import com.nirvana.community.domain.post.service.PostService;
 import com.nirvana.community.global.auth.InternalAuthTestSupport;
 
 // 작성·수정 요청의 대표 이미지 형식 검증을 확인한다. Service는 가짜라 DB가 필요 없다. (COM-PST-32)
+@org.springframework.boot.autoconfigure.ImportAutoConfiguration(com.nirvana.internalauth.InternalAuthConfiguration.class)
 @WebMvcTest(controllers = PostController.class, properties = InternalAuthTestSupport.SECRET_PROPERTY)
 class PostControllerThumbnailTest {
 

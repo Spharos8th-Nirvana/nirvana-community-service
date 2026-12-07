@@ -1,5 +1,11 @@
 package com.nirvana.community.domain.board.controller;
 
+import com.nirvana.internalauth.AccountType;
+
+import com.nirvana.internalauth.RequireAccountType;
+import com.nirvana.internalauth.CurrentAccount;
+import com.nirvana.internalauth.LoginAccount;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -13,8 +19,6 @@ import com.nirvana.community.domain.board.dto.BoardTypeResponse;
 import com.nirvana.community.domain.board.dto.CreateBoardTypeRequest;
 import com.nirvana.community.domain.board.dto.UpdateBoardTypeRequest;
 import com.nirvana.community.domain.board.service.BoardTypeService;
-import com.nirvana.community.global.auth.AdminOnly;
-import com.nirvana.community.global.auth.CurrentRequester;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 
@@ -24,9 +28,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-// 플랫폼 관리자용 게시판 종류 관리. ADMIN인지는 @AdminOnly(인터셉터)가 Service 호출 전에 확인한다.
+// 플랫폼 관리자용 게시판 종류 관리. ADMIN인지는 공통 인증 정책가 Service 호출 전에 확인한다.
 @Tag(name = "게시판 종류 관리 (관리자)", description = "플랫폼 관리자의 게시판 종류 등록·수정·비활성화. ADMIN만 호출 가능")
-@AdminOnly
+@RequireAccountType(AccountType.ADMIN)
 @RestController
 @RequestMapping("/api/v1/admin/boards")
 @RequiredArgsConstructor
@@ -39,8 +43,9 @@ public class AdminBoardTypeController {
 			+ "새 게시판에는 권한 행이 없어 canRead, canWrite가 false다. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401.")
 	@PostMapping
 	public ResponseEntity<ApiResponse<BoardTypeResponse>> create(
-		@Parameter(hidden = true) @CurrentRequester Requester requester,
+		@Parameter(hidden = true) @LoginAccount CurrentAccount account,
 		@Valid @RequestBody CreateBoardTypeRequest request) {
+		Requester requester = Requester.from(account);
 		BoardTypeResponse response = boardTypeService.create(requester, request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
 	}
@@ -50,8 +55,9 @@ public class AdminBoardTypeController {
 	@PatchMapping("/{boardCode}")
 	public ApiResponse<BoardTypeResponse> update(
 		@PathVariable String boardCode,
-		@Parameter(hidden = true) @CurrentRequester Requester requester,
+		@Parameter(hidden = true) @LoginAccount CurrentAccount account,
 		@Valid @RequestBody UpdateBoardTypeRequest request) {
+		Requester requester = Requester.from(account);
 		return ApiResponse.success(boardTypeService.update(requester, boardCode, request));
 	}
 
@@ -60,7 +66,8 @@ public class AdminBoardTypeController {
 	@PostMapping("/{boardCode}/deactivate")
 	public ResponseEntity<Void> deactivate(
 		@PathVariable String boardCode,
-		@Parameter(hidden = true) @CurrentRequester Requester requester) {
+		@Parameter(hidden = true) @LoginAccount CurrentAccount account) {
+		Requester requester = Requester.from(account);
 		boardTypeService.deactivate(requester, boardCode);
 		return ResponseEntity.noContent().build();
 	}

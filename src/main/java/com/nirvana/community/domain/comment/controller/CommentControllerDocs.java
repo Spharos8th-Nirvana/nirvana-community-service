@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.comment.controller;
 
+import com.nirvana.internalauth.CurrentAccount;
+
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -12,7 +14,6 @@ import com.nirvana.community.domain.comment.dto.CreateCommentRequest;
 import com.nirvana.community.domain.comment.dto.CreateCommentResponse;
 import com.nirvana.community.domain.comment.dto.UpdateCommentRequest;
 import com.nirvana.community.domain.comment.dto.UpdateCommentResponse;
-import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.PageResponse;
 
@@ -31,7 +32,7 @@ public interface CommentControllerDocs {
 			+ "(COM-CMT-01, COM-CMT-02)")
 	ResponseEntity<ApiResponse<CreateCommentResponse>> create(
 		UUID postUuid,
-		@Parameter(hidden = true) Requester requester,
+		@Parameter(hidden = true) CurrentAccount account,
 		CreateCommentRequest request);
 
 	@Operation(
@@ -40,7 +41,7 @@ public interface CommentControllerDocs {
 			+ "삭제·숨김 댓글은 남는 답글이 있을 때만 content 없이 자리만 나온다. (COM-CMT-03, COM-CMT-06, COM-CMT-09)")
 	ApiResponse<PageResponse<CommentResponse>> list(
 		UUID postUuid,
-		@Parameter(hidden = true) @Nullable Requester requester,
+		@Parameter(hidden = true) @Nullable CurrentAccount account,
 		@ParameterObject Pageable pageable);
 
 	@Operation(
@@ -48,7 +49,7 @@ public interface CommentControllerDocs {
 		description = "작성자 본인만 내용을 수정한다(ADMIN도 남의 댓글은 수정하지 못한다). 삭제된 댓글은 수정할 수 없다. (COM-CMT-04)")
 	ApiResponse<UpdateCommentResponse> update(
 		UUID commentUuid,
-		@Parameter(hidden = true) Requester requester,
+		@Parameter(hidden = true) CurrentAccount account,
 		UpdateCommentRequest request);
 
 	@Operation(
@@ -56,5 +57,5 @@ public interface CommentControllerDocs {
 		description = "작성자 본인과 ADMIN만 삭제한다. 삭제 표시만 하며 다시 요청해도 204다. (COM-CMT-05)")
 	ResponseEntity<Void> delete(
 		UUID commentUuid,
-		@Parameter(hidden = true) Requester requester);
+		@Parameter(hidden = true) CurrentAccount account);
 }

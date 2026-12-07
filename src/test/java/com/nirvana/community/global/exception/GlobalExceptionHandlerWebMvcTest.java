@@ -42,6 +42,7 @@ import jakarta.validation.constraints.Size;
 	properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import(GlobalExceptionHandlerWebMvcTest.TestController.class)
 @ImportAutoConfiguration({
+	com.nirvana.internalauth.InternalAuthConfiguration.class,
 	ObservationAutoConfiguration.class,
 	MicrometerTracingAutoConfiguration.class,
 	BraveAutoConfiguration.class,
@@ -205,21 +206,25 @@ class GlobalExceptionHandlerWebMvcTest {
 	@RestController
 	static class TestController {
 
+		@com.nirvana.internalauth.PublicAccess
 		@GetMapping("/test/success")
 		ApiResponse<String> success() {
 			return ApiResponse.success("ok");
 		}
 
+		@com.nirvana.internalauth.PublicAccess
 		@PostMapping("/test/validation")
 		ApiResponse<String> validation(@Valid @RequestBody TestRequest request) {
 			return ApiResponse.success(request.title());
 		}
 
+		@com.nirvana.internalauth.PublicAccess
 		@GetMapping("/test/param")
 		ApiResponse<Integer> param(@RequestParam int count) {
 			return ApiResponse.success(count);
 		}
 
+		@com.nirvana.internalauth.PublicAccess
 		@GetMapping("/test/unexpected")
 		ApiResponse<Void> unexpected() {
 			throw new IllegalStateException(INTERNAL_DETAIL);

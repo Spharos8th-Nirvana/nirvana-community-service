@@ -1,5 +1,11 @@
 package com.nirvana.community.global.auth;
 
+import com.nirvana.internalauth.CurrentAccount;
+import com.nirvana.internalauth.LoginAccount;
+import com.nirvana.internalauth.PublicAccess;
+import com.nirvana.internalauth.RequireAccountType;
+import com.nirvana.internalauth.InternalAuthConfiguration;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -25,12 +31,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.nirvana.community.global.response.ApiResponse;
 
-// 실제 앱과 같은 MVC 설정(InternalAuthFilter, RequesterWebMvcConfig, GlobalExceptionHandler)으로 인증 헤더 처리를 확인한다. DB 연결이 필요 없다.
+// 실제 앱과 같은 MVC 설정(InternalAuthFilter, @LoginAccount, GlobalExceptionHandler)으로 인증 헤더 처리를 확인한다. DB 연결이 필요 없다.
 // 401 응답의 traceId까지 확인하려고 Trace ID 전달에 필요한 자동 설정만 가져온다.
 @WebMvcTest(controllers = RequesterArgumentResolverWebMvcTest.TestController.class,
 	properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import(RequesterArgumentResolverWebMvcTest.TestController.class)
 @ImportAutoConfiguration({
+	InternalAuthConfiguration.class,
 	ObservationAutoConfiguration.class,
 	MicrometerTracingAutoConfiguration.class,
 	BraveAutoConfiguration.class,
@@ -167,13 +174,15 @@ class RequesterArgumentResolverWebMvcTest {
 	@RestController
 	static class TestController {
 
+		@RequireAccountType({com.nirvana.internalauth.AccountType.USER, com.nirvana.internalauth.AccountType.OPERATOR, com.nirvana.internalauth.AccountType.ADMIN})
 		@GetMapping(REQUIRED_URL)
-		ApiResponse<Requester> requester(@CurrentRequester Requester requester) {
-			return ApiResponse.success(requester);
+		ApiResponse<Requester> requester(@LoginAccount CurrentAccount requester) {
+			return ApiResponse.success(Requester.from(requester));
 		}
 
+		@PublicAccess
 		@GetMapping(OPTIONAL_URL)
-		ApiResponse<String> optionalRequester(@CurrentRequester(required = false) Requester requester) {
+		ApiResponse<String> optionalRequester(@LoginAccount(required = false) CurrentAccount requester) {
 			if (requester == null) {
 				return ApiResponse.success("GUEST");
 			}

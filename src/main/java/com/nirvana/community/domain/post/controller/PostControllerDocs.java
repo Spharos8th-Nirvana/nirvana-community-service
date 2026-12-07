@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.post.controller;
 
+import com.nirvana.internalauth.CurrentAccount;
+
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -17,7 +19,6 @@ import com.nirvana.community.domain.post.dto.PostSummaryResponse;
 import com.nirvana.community.domain.post.dto.UpdatePostRequest;
 import com.nirvana.community.domain.post.dto.UpdatePostResponse;
 import com.nirvana.community.domain.post.entity.PostStatus;
-import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.PageResponse;
 
@@ -41,7 +42,7 @@ public interface PostControllerDocs {
 			+ "(COM-PST-01, COM-PST-02, COM-PST-04, COM-PST-05, COM-PST-30, COM-PST-32)")
 	ResponseEntity<ApiResponse<CreatePostResponse>> create(
 		String boardCode,
-		@Parameter(hidden = true) Requester requester,
+		@Parameter(hidden = true) CurrentAccount account,
 		CreatePostRequest request);
 
 	@Operation(
@@ -53,7 +54,7 @@ public interface PostControllerDocs {
 			+ "(COM-PST-20, COM-PST-21)")
 	ApiResponse<PageResponse<PostSummaryResponse>> list(
 		String boardCode,
-		@Parameter(hidden = true) @Nullable Requester requester,
+		@Parameter(hidden = true) @Nullable CurrentAccount account,
 		@Nullable UUID categoryUuid,
 		@ParameterObject PostSearchRequest search,
 		@Parameter(description = "정렬 기준. LATEST(최신순, 기본) 또는 LIKES(좋아요순)") PostSort sortBy,
@@ -65,7 +66,7 @@ public interface PostControllerDocs {
 			+ "thumbnailUrl은 대표 이미지 주소이고 대표 이미지가 없으면 null이다. "
 			+ "(COM-PST-25, COM-PST-21)")
 	ApiResponse<PageResponse<MyPostSummaryResponse>> listMine(
-		@Parameter(hidden = true) Requester requester,
+		@Parameter(hidden = true) CurrentAccount account,
 		@Nullable PostStatus status,
 		@ParameterObject Pageable pageable);
 
@@ -78,7 +79,7 @@ public interface PostControllerDocs {
 			+ "(COM-PST-23, COM-PST-32, COM-PST-24, COM-LIK-10, COM-LIK-11)")
 	ApiResponse<PostDetailResponse> get(
 		UUID postUuid,
-		@Parameter(hidden = true) @Nullable Requester requester,
+		@Parameter(hidden = true) @Nullable CurrentAccount account,
 		@Parameter(hidden = true) HttpServletRequest request);
 
 	@Operation(
@@ -89,7 +90,7 @@ public interface PostControllerDocs {
 			+ "(COM-PST-08, COM-PST-15, COM-PST-31, COM-PST-32)")
 	ApiResponse<UpdatePostResponse> update(
 		UUID postUuid,
-		@Parameter(hidden = true) Requester requester,
+		@Parameter(hidden = true) CurrentAccount account,
 		UpdatePostRequest request);
 
 	@Operation(
@@ -98,12 +99,12 @@ public interface PostControllerDocs {
 			+ "(COM-PST-05, COM-PST-12)")
 	ApiResponse<UpdatePostResponse> publish(
 		UUID postUuid,
-		@Parameter(hidden = true) Requester requester);
+		@Parameter(hidden = true) CurrentAccount account);
 
 	@Operation(
 		summary = "게시글 삭제",
 		description = "작성자 본인과 ADMIN만 삭제한다. 삭제 표시만 하며 다시 요청해도 204다. (COM-PST-09, COM-PST-15)")
 	ResponseEntity<Void> delete(
 		UUID postUuid,
-		@Parameter(hidden = true) Requester requester);
+		@Parameter(hidden = true) CurrentAccount account);
 }
