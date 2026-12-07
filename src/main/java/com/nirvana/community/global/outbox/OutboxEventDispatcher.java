@@ -42,7 +42,7 @@ public class OutboxEventDispatcher {
 
 	public OutboxEventDispatcher(OutboxEventRepository outboxEventRepository,
 		KafkaTemplate<String, String> kafkaTemplate,
-		@Value("${community.outbox.topics.media-lifecycle:media-lifecycle}") String mediaLifecycleTopic) {
+		@Value("${community.outbox.topics.media-lifecycle:nirvana.media.media-lifecycle}") String mediaLifecycleTopic) {
 		this.outboxEventRepository = outboxEventRepository;
 		this.kafkaTemplate = kafkaTemplate;
 		this.mediaLifecycleTopic = mediaLifecycleTopic;
@@ -127,7 +127,7 @@ public class OutboxEventDispatcher {
 			describe(failure));
 	}
 
-	// 연결과 해제는 같은 media-lifecycle 토픽으로 보낸다. (MED-INT-02)
+	// 연결과 해제는 같은 nirvana.media.media-lifecycle 토픽으로 보낸다. (MED-INT-02)
 	private String topicOf(OutboxEvent event) {
 		if (!MEDIA_LIFECYCLE_EVENT_TYPES.contains(event.getEventType())) {
 			throw new IllegalStateException("토픽이 정해지지 않은 이벤트 종류다: " + event.getEventType());

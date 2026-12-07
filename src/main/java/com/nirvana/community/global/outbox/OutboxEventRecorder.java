@@ -63,7 +63,7 @@ public class OutboxEventRecorder {
 		@JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String traceparent, Object payload) {
 	}
 
-	// MediaAttached·MediaDetached의 payload. 미디어 서비스(media-lifecycle 수신)와 맞춘 필드다.
+	// MediaAttached·MediaDetached의 payload. 미디어 서비스(nirvana.media.media-lifecycle 수신)와 맞춘 필드다.
 	record MediaLifecyclePayload(List<UUID> mediaUuids, String ownerType, UUID ownerUuid, UUID actorUuid,
 		AccountType actorType) {
 	}

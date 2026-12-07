@@ -65,7 +65,7 @@ community:
       enabled: ${OUTBOX_DISPATCH_ENABLED:true}
     topics:
       # MediaAttached·MediaDetached를 보내는 토픽. 미디어 서비스의 MEDIA_LIFECYCLE_TOPIC과 같아야 한다.
-      media-lifecycle: ${MEDIA_LIFECYCLE_TOPIC:media-lifecycle}
+      media-lifecycle: ${MEDIA_LIFECYCLE_TOPIC:nirvana.media.media-lifecycle}
 ---
 spring:
   config:
