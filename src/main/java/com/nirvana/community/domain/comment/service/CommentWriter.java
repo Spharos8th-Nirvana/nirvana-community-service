@@ -61,6 +61,12 @@ public class CommentWriter {
 		return Optional.of(postQueryService.getPostUuid(comment.getPostId()));
 	}
 
+	// 회원(USER)이 쓴 댓글의 작성자 이름을 닉네임으로 맞추고 대상 댓글 수를 돌려준다. (COM-INT-01)
+	@Transactional
+	public int syncUserAuthorName(UUID authorUuid, String nickname) {
+		return commentRepository.updateUserAuthorName(authorUuid, nickname);
+	}
+
 	// 없는 부모 댓글은 다른 글의 댓글과 같이 INVALID_PARENT_COMMENT(400)로 거절한다. 본문으로 받은 값이 잘못된 것이라서다.
 	private Comment getParent(UUID parentCommentUuid) {
 		return commentRepository.findByUuid(parentCommentUuid)

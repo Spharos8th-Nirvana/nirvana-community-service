@@ -184,4 +184,10 @@ public class PostWriter {
 			throw new BusinessException(ErrorCode.CATEGORY_NOT_ALLOWED);
 		}
 	}
+
+	// 회원(USER)이 쓴 글의 작성자 이름을 닉네임으로 맞추고 대상 글 수를 돌려준다. (COM-INT-01)
+	@Transactional
+	public int syncUserAuthorName(UUID authorUuid, String nickname) {
+		return postRepository.updateUserAuthorName(authorUuid, nickname);
+	}
 }
