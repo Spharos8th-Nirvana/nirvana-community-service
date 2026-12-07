@@ -23,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 public class OutboxEventRecorder {
 
 	public static final String MEDIA_ATTACHED = "MediaAttached";
+	public static final String MEDIA_DETACHED = "MediaDetached";
 	static final String PRODUCER = "community-service";
 	static final int SCHEMA_VERSION = 1;
 	// 분산 추적을 붙이기 전까지 traceparent는 null로 보낸다.
@@ -35,11 +36,24 @@ public class OutboxEventRecorder {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void recordMediaAttached(String ownerType, UUID ownerUuid, List<UUID> mediaUuids, UUID actorUuid,
 		AccountType actorType) {
+		recordMediaLifecycle(MEDIA_ATTACHED, new MediaLifecyclePayload(mediaUuids, ownerType, ownerUuid, actorUuid,
+			actorType));
+	}
+
+	// 대상(글 등)에서 미디어가 빠졌다고 기록한다. 미디어 서비스가 파일을 삭제 표시한다. (MED-INT-02, MED-DEL-01)
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void recordMediaDetached(String ownerType, UUID ownerUuid, List<UUID> mediaUuids, UUID actorUuid,
+		AccountType actorType) {
+		recordMediaLifecycle(MEDIA_DETACHED, new MediaLifecyclePayload(mediaUuids, ownerType, ownerUuid, actorUuid,
+			actorType));
+	}
+
+	// 봉투에 담아 PENDING으로 저장한다. 키는 ownerType:ownerUuid다.
+	private void recordMediaLifecycle(String eventType, MediaLifecyclePayload payload) {
 		UUID eventId = UUID.randomUUID();
-		EventEnvelope envelope = new EventEnvelope(eventId, MEDIA_ATTACHED, SCHEMA_VERSION,
-			Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), PRODUCER, NO_TRACEPARENT,
-			new MediaAttachedPayload(mediaUuids, ownerType, ownerUuid, actorUuid, actorType));
-		outboxEventRepository.save(OutboxEvent.pending(eventId, ownerType, ownerUuid, MEDIA_ATTACHED,
+		EventEnvelope envelope = new EventEnvelope(eventId, eventType, SCHEMA_VERSION,
+			Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), PRODUCER, NO_TRACEPARENT, payload);
+		outboxEventRepository.save(OutboxEvent.pending(eventId, payload.ownerType(), payload.ownerUuid(), eventType,
 			objectMapper.writeValueAsString(envelope), LocalDateTime.now()));
 	}
 
@@ -49,8 +63,8 @@ public class OutboxEventRecorder {
 		@JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String traceparent, Object payload) {
 	}
 
-	// MediaAttached의 payload. 미디어 서비스(media-lifecycle 수신)와 맞춘 필드다.
-	record MediaAttachedPayload(List<UUID> mediaUuids, String ownerType, UUID ownerUuid, UUID actorUuid,
+	// MediaAttached·MediaDetached의 payload. 미디어 서비스(media-lifecycle 수신)와 맞춘 필드다.
+	record MediaLifecyclePayload(List<UUID> mediaUuids, String ownerType, UUID ownerUuid, UUID actorUuid,
 		AccountType actorType) {
 	}
 }

@@ -108,6 +108,31 @@ class OutboxEventRecorderTest {
 		assertThat(payload.get("actorType")).isEqualTo("USER");
 	}
 
+	@Test
+	@SuppressWarnings("unchecked")
+	void MediaDetached도_같은_봉투와_payload_모양으로_기록한다() {
+		outboxEventRecorder.recordMediaDetached("POST", POST_UUID, List.of(FIRST), ACTOR_UUID, AccountType.ADMIN);
+		ArgumentCaptor<OutboxEvent> saved = ArgumentCaptor.forClass(OutboxEvent.class);
+		verify(outboxEventRepository).save(saved.capture());
+		OutboxEvent event = saved.getValue();
+
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDING);
+		assertThat(event.getEventType()).isEqualTo("MediaDetached");
+		assertThat(event.messageKey()).isEqualTo("POST:" + POST_UUID);
+		Map<String, Object> envelope = objectMapper.readValue(event.getPayload(), Map.class);
+		assertThat(envelope.keySet()).containsExactly("eventId", "eventType", "schemaVersion", "occurredAt",
+			"producer", "traceparent", "payload");
+		assertThat(envelope.get("eventId")).isEqualTo(event.getEventId().toString());
+		assertThat(envelope.get("eventType")).isEqualTo("MediaDetached");
+		Map<String, Object> payload = (Map<String, Object>) envelope.get("payload");
+		assertThat(payload).containsOnlyKeys("mediaUuids", "ownerType", "ownerUuid", "actorUuid", "actorType");
+		assertThat(payload.get("mediaUuids")).isEqualTo(List.of(FIRST.toString()));
+		assertThat(payload.get("ownerType")).isEqualTo("POST");
+		assertThat(payload.get("ownerUuid")).isEqualTo(POST_UUID.toString());
+		assertThat(payload.get("actorUuid")).isEqualTo(ACTOR_UUID.toString());
+		assertThat(payload.get("actorType")).isEqualTo("ADMIN");
+	}
+
 	private OutboxEvent recordAndCapture() {
 		outboxEventRecorder.recordMediaAttached("POST", POST_UUID, List.of(FIRST, SECOND), ACTOR_UUID,
 			AccountType.USER);
