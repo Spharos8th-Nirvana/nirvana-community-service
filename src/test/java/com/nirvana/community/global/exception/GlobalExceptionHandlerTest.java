@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.nirvana.community.global.auth.InternalAuthException;
+import com.nirvana.internalauth.InternalAuthException;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.ErrorDetail;
 
