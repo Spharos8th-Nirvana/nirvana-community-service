@@ -72,7 +72,8 @@ com.nirvana.community
     ├── comment/
     ├── like/
     ├── report/
-    └── review/
+    ├── review/
+    └── author/
 ```
 
 새 코드는 그 코드가 다루는 테이블을 맡은 도메인 패키지에 둡니다.
@@ -86,6 +87,7 @@ com.nirvana.community
 | `like` | postLikes, commentLikes | COM-LIK (조회수 제외) |
 | `report` | reportTargets, reports, reportThresholds | COM-RPT |
 | `review` | reviewEligibilities, reviewDetails | COM-REV |
+| `author` | userNicknames | COM-INT-01 (작성자 표시명) |
 
 각 패키지의 `package-info.java`에 맡는 일과 요구사항 ID 범위가 적혀 있습니다.
 
@@ -100,6 +102,7 @@ com.nirvana.community
 | `repository` | Entity 조회·저장 (DB 접근) |
 | `entity` | Entity와 도메인 상태 규칙, 상태 enum |
 | `dto` | API 요청·응답 객체 |
+| `consumer` | Kafka 이벤트 수신(리스너, 메시지 해석) |
 
 - 호출 방향은 `controller → service → repository`입니다. Controller가 Repository를 직접 부르지 않습니다.
 - 다른 도메인의 데이터가 필요하면 그 도메인의 Service를 부릅니다.
