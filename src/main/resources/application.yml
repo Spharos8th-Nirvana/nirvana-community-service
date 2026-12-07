@@ -30,11 +30,15 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # 모든 복제본이 받아야 성공으로 본다.
+      acks: all
       # Kafka가 꺼져 있을 때 발송 한 번이 오래 멈추지 않게 기다리는 시간을 짧게 둔다. 못 보낸 이벤트는 다음 실행에 다시 보낸다.
       properties:
+        # producer 내부 재시도로 같은 메시지가 두 번 쌓이지 않게 한다.
+        enable.idempotence: true
         max.block.ms: 2000
         request.timeout.ms: 3000
-        delivery.timeout.ms: 5000
+        delivery.timeout.ms: 6000
     # 이벤트 수신. JSON 검사는 리스너가 직접 하려고 값을 문자열로 받는다.
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
