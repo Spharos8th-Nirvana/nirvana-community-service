@@ -33,7 +33,7 @@ import org.springframework.kafka.support.SendResult;
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class OutboxEventDispatcherTest {
 
-	private static final String TOPIC = "media-lifecycle";
+	private static final String TOPIC = "nirvana.media.media-lifecycle";
 	private static final int PARTITION = 2;
 	private static final long OFFSET = 41L;
 
@@ -63,7 +63,7 @@ class OutboxEventDispatcherTest {
 	}
 
 	@Test
-	void MediaDetached도_media_lifecycle_토픽으로_같은_키를_써서_보낸다() {
+	void MediaDetached도_같은_토픽으로_같은_키를_써서_보낸다() {
 		OutboxEvent event = OutboxEvent.pending(UUID.randomUUID(), "POST", UUID.randomUUID(),
 			OutboxEventRecorder.MEDIA_DETACHED, "{\"eventType\":\"MediaDetached\"}", LocalDateTime.now());
 		givenDue(event);

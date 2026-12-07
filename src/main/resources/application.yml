@@ -75,7 +75,7 @@ community:
       enabled: ${OUTBOX_DISPATCH_ENABLED:true}
     topics:
       # MediaAttached·MediaDetached를 보내는 토픽. 미디어 서비스의 MEDIA_LIFECYCLE_TOPIC과 같아야 한다.
-      media-lifecycle: ${MEDIA_LIFECYCLE_TOPIC:media-lifecycle}
+      media-lifecycle: ${MEDIA_LIFECYCLE_TOPIC:nirvana.media.media-lifecycle}
   # Member의 닉네임 변경(UserProfileUpdated)을 받아 작성자 이름을 맞춘다. (COM-INT-01)
   author-nickname:
     # 닉네임 변경 수신을 켠다. 끄면 Kafka에 접속하지 않고, 메시지는 켠 뒤에 이어서 읽는다.
