@@ -6,10 +6,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.nirvana.community.global.auth.AccountType;
 
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,8 @@ public class OutboxEventRecorder {
 	public static final String MEDIA_ATTACHED = "MediaAttached";
 	static final String PRODUCER = "community-service";
 	static final int SCHEMA_VERSION = 1;
+	// 분산 추적을 붙이기 전까지 traceparent는 null로 보낸다.
+	private static final @Nullable String NO_TRACEPARENT = null;
 
 	private final OutboxEventRepository outboxEventRepository;
 	private final ObjectMapper objectMapper;
@@ -33,15 +37,16 @@ public class OutboxEventRecorder {
 		AccountType actorType) {
 		UUID eventId = UUID.randomUUID();
 		EventEnvelope envelope = new EventEnvelope(eventId, MEDIA_ATTACHED, SCHEMA_VERSION,
-			Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), PRODUCER,
+			Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(), PRODUCER, NO_TRACEPARENT,
 			new MediaAttachedPayload(mediaUuids, ownerType, ownerUuid, actorUuid, actorType));
 		outboxEventRepository.save(OutboxEvent.pending(eventId, ownerType, ownerUuid, MEDIA_ATTACHED,
 			objectMapper.writeValueAsString(envelope), LocalDateTime.now()));
 	}
 
 	// 팀 공통 이벤트 봉투. eventId는 outbox 행의 eventId와 같고, occurredAt은 UTC 초 단위(예: 2026-12-05T03:00:00Z)다.
+	// traceparent는 null이어도 칸을 빼지 않고 "traceparent": null로 쓴다.
 	record EventEnvelope(UUID eventId, String eventType, int schemaVersion, String occurredAt, String producer,
-		Object payload) {
+		@JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String traceparent, Object payload) {
 	}
 
 	// MediaAttached의 payload. 미디어 서비스(media-lifecycle 수신)와 맞춘 필드다.

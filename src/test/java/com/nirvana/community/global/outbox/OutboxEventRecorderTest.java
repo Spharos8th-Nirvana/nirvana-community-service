@@ -15,6 +15,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.nirvana.community.global.auth.AccountType;
 
 import tools.jackson.databind.ObjectMapper;
@@ -58,7 +59,7 @@ class OutboxEventRecorderTest {
 
 		Map<String, Object> envelope = objectMapper.readValue(event.getPayload(), Map.class);
 		assertThat(envelope).containsOnlyKeys("eventId", "eventType", "schemaVersion", "occurredAt", "producer",
-			"payload");
+			"traceparent", "payload");
 		assertThat(envelope.get("eventId")).isEqualTo(event.getEventId().toString());
 		assertThat(envelope.get("eventType")).isEqualTo("MediaAttached");
 		assertThat(envelope.get("schemaVersion")).isEqualTo(1);
@@ -66,6 +67,30 @@ class OutboxEventRecorderTest {
 		String occurredAt = (String) envelope.get("occurredAt");
 		assertThat(occurredAt).matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
 		assertThat(Instant.parse(occurredAt)).isBeforeOrEqualTo(Instant.now());
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void traceparent는_null이어도_칸을_빼지_않고_팀_순서대로_쓴다() {
+		OutboxEvent event = recordAndCapture();
+
+		Map<String, Object> envelope = objectMapper.readValue(event.getPayload(), Map.class);
+		assertThat(envelope).containsEntry("traceparent", null);
+		assertThat(envelope.keySet()).containsExactly("eventId", "eventType", "schemaVersion", "occurredAt",
+			"producer", "traceparent", "payload");
+	}
+
+	@Test
+	void 전역에서_null을_빼도록_설정해도_traceparent는_남는다() {
+		ObjectMapper nonNullMapper = JsonMapper.builder()
+			.changeDefaultPropertyInclusion(incl -> JsonInclude.Value.construct(JsonInclude.Include.NON_NULL,
+				JsonInclude.Include.NON_NULL))
+			.build();
+		outboxEventRecorder = new OutboxEventRecorder(outboxEventRepository, nonNullMapper);
+
+		OutboxEvent event = recordAndCapture();
+
+		assertThat(event.getPayload()).contains("\"traceparent\":null");
 	}
 
 	@Test
