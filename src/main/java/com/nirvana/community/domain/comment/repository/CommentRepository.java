@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -71,4 +72,15 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 		group by c.postId
 		""")
 	List<PostCommentCountRow> countNotDeletedByPostIds(@Param("postIds") Collection<Long> postIds);
+
+	// 회원(USER)이 쓴 댓글의 작성자 이름을 바꾼다. 화면의 수정 일시와 보정 배치 대상이 바뀌지 않게 updatedAt은 그대로 둔다. (COM-INT-01)
+	@Modifying
+	@Query("""
+		update Comment c
+		set c.authorName = :authorName, c.updatedAt = c.updatedAt
+		where c.authorUuid = :authorUuid
+			and c.authorType = com.nirvana.community.global.auth.AccountType.USER
+			and c.authorName <> :authorName
+		""")
+	int updateUserAuthorName(@Param("authorUuid") UUID authorUuid, @Param("authorName") String authorName);
 }
