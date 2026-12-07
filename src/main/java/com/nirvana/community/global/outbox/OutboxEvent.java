@@ -31,8 +31,8 @@ public class OutboxEvent extends BaseCreatedEntity {
 
 	// 이벤트 탓으로 이 횟수만큼 보내지 못하면 FAILED로 두고 더는 보내지 않는다. Kafka에 닿지 못한 실패는 세지 않는다.
 	static final int MAX_ATTEMPTS = 10;
-	// 실패할 때마다 이 간격 × 실패 횟수만큼 뒤에 다시 보낸다(1분, 2분, ... 9분).
-	static final Duration RETRY_DELAY = Duration.ofMinutes(1);
+	// 실패하면 2^실패횟수 초 뒤에 다시 보내되 이 시간을 넘기지 않는다(2초, 4초, ... 256초, 300초).
+	static final Duration MAX_RETRY_DELAY = Duration.ofSeconds(300);
 	private static final int LAST_ERROR_MAX_LENGTH = 500;
 
 	@Id
@@ -109,7 +109,13 @@ public class OutboxEvent extends BaseCreatedEntity {
 			this.status = OutboxStatus.FAILED;
 			return;
 		}
-		this.nextAttemptAt = now.plus(RETRY_DELAY.multipliedBy(attemptCount));
+		this.nextAttemptAt = now.plus(retryDelay(attemptCount));
+	}
+
+	// 다시 보낼 때까지 기다리는 시간을 구한다.
+	private static Duration retryDelay(int attemptCount) {
+		long seconds = Math.min(1L << attemptCount, MAX_RETRY_DELAY.toSeconds());
+		return Duration.ofSeconds(seconds);
 	}
 
 	private static @Nullable String truncate(@Nullable String error) {
