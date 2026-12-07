@@ -33,7 +33,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PostWriter {
 
-	// 미디어 연결 이벤트의 ownerType. (MED-INT-02)
+	// 미디어 연결·해제 이벤트의 ownerType. (MED-INT-02)
 	private static final String MEDIA_OWNER_TYPE = "POST";
 
 	private final PostRepository postRepository;
@@ -93,11 +93,15 @@ public class PostWriter {
 		return post;
 	}
 
-	// 글 조회(없는 글·남의 임시저장·예약 글은 404, ADMIN도 같다) → 삭제 표시. 이미 삭제된 글이어도 같은 결과로 끝난다.
-	// 게시판 운영 여부·작성 권한은 보지 않는다. 삭제는 작성자 본인과 ADMIN이면 할 수 있다. (COM-PST-09, COM-PST-15, 4.5)
+	// 글 잠금·조회(없는 글·남의 임시저장·예약 글은 404, ADMIN도 같다) → 삭제 표시 → 붙어 있던 이미지 전체로 MediaDetached 기록.
+	// 이미 삭제된 글이면 같은 결과로 끝나고 다시 기록하지 않는다. 수정과 겹쳐 이미지를 빠뜨리지 않게 잠근다.
+	// 게시판 운영 여부·작성 권한은 보지 않는다. 삭제는 작성자 본인과 ADMIN이면 할 수 있다. (COM-PST-09, COM-PST-15, 4.5, MED-INT-02)
 	@Transactional
 	public void delete(UUID postUuid, Requester requester) {
-		getVisiblePost(postUuid, requester).delete(requester);
+		Post post = getVisiblePostWithWriteLock(postUuid, requester);
+		if (post.delete(requester)) {
+			recordImagesDetached(post, postMediaRepository.findMediaUuidsByPostId(post.getId()), requester);
+		}
 	}
 
 	// 요청자에게 글이 있는 것으로 보이지 않으면 없는 글로 본다. (4.5)
@@ -136,6 +140,7 @@ public class PostWriter {
 		if (!removed.isEmpty()) {
 			postMediaRepository.deleteByPostIdAndMediaUuidIn(post.getId(), removed);
 		}
+		recordImagesDetached(post, removed, editor);
 		linkImages(post, added, editor);
 	}
 
@@ -145,6 +150,14 @@ public class PostWriter {
 			mediaUuids.stream().map(mediaUuid -> PostMedia.of(mediaUuid, post.getId())).toList());
 		if (!mediaUuids.isEmpty()) {
 			outboxEventRecorder.recordMediaAttached(MEDIA_OWNER_TYPE, post.getUuid(), mediaUuids, actor.accountUuid(),
+				actor.accountType());
+		}
+	}
+
+	// 빠진 이미지가 있으면 같은 트랜잭션에 MediaDetached를 기록한다. (MED-INT-02)
+	private void recordImagesDetached(Post post, List<UUID> mediaUuids, Requester actor) {
+		if (!mediaUuids.isEmpty()) {
+			outboxEventRecorder.recordMediaDetached(MEDIA_OWNER_TYPE, post.getUuid(), mediaUuids, actor.accountUuid(),
 				actor.accountType());
 		}
 	}
