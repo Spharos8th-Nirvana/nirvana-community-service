@@ -63,6 +63,20 @@ public class PostWriter {
 		return saved;
 	}
 
+	// 리뷰 게시판 잠금·확인 → 작성 권한 확인 → 이미지 허용 확인 → 바로 공개되는 글 저장 → 이미지 연결.
+	// 후기 작성 트랜잭션(ReviewWriter) 안에서 부른다. 리뷰 게시판은 카테고리를 쓰지 않는다. (COM-REV-01, COM-REV-09)
+	@Transactional
+	public Post createReview(Requester author, String authorName, String title, String content, PostImages images) {
+		BoardType boardType = boardReader.getActiveBoardTypeWithShareLock(BoardType.REVIEW_CODE);
+		boardPermissionChecker.validateWritable(boardType.getId(), author);
+		validateImagesAllowed(boardType, images);
+
+		Post saved = postRepository.save(Post.create(boardType.getId(), null, author, authorName, title, content,
+			images.thumbnailMediaUuid(), images.thumbnailUrl(), publishedNow()));
+		linkImages(saved, images.mediaUuids(), author);
+		return saved;
+	}
+
 	// 글 잠금·조회(없는 글·남의 임시저장·예약 글은 404) → 작성자·삭제 여부 확인 → 게시판 확인 → 작성 권한 확인
 	// → 카테고리 잠금·확인 → 수정 → 새 이미지 허용 확인·이미지 연결 맞추기. (COM-PST-08, COM-PST-15, COM-BRD-04, COM-PST-31)
 	// checkedMediaUuids는 트랜잭션 전에 미디어 확인을 통과한 새 이미지다.
