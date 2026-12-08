@@ -26,6 +26,8 @@ public enum ErrorCode {
 	INVALID_CATEGORY(HttpStatus.BAD_REQUEST, "이 게시판에서 고를 수 있는 카테고리가 아닙니다."),
 	POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
 	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "후기를 찾을 수 없습니다."),
+	REVIEW_NOT_ELIGIBLE(HttpStatus.FORBIDDEN, "후기를 쓸 수 있는 예약이 아닙니다."),
+	REVIEW_ALREADY_WRITTEN(HttpStatus.CONFLICT, "이 예약으로는 이미 후기를 썼습니다."),
 	POST_NOT_LIKEABLE(HttpStatus.CONFLICT, "공개된 글에만 좋아요를 누르거나 취소할 수 있습니다."),
 	LIKE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "좋아요를 쓰지 않는 게시판입니다."),
 	POST_ALREADY_DELETED(HttpStatus.CONFLICT, "삭제된 게시글은 바꿀 수 없습니다."),
