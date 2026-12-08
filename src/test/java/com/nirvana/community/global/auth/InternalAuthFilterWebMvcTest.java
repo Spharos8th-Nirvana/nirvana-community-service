@@ -1,5 +1,10 @@
 package com.nirvana.community.global.auth;
 
+import com.nirvana.internalauth.CurrentAccount;
+import com.nirvana.internalauth.LoginAccount;
+
+import com.nirvana.internalauth.InternalAuthFilter;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -30,6 +35,7 @@ import com.nirvana.community.global.response.ApiResponse;
 	properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import(InternalAuthFilterWebMvcTest.TestController.class)
 @ImportAutoConfiguration({
+	com.nirvana.internalauth.InternalAuthConfiguration.class,
 	ObservationAutoConfiguration.class,
 	MicrometerTracingAutoConfiguration.class,
 	BraveAutoConfiguration.class,
@@ -109,11 +115,13 @@ class InternalAuthFilterWebMvcTest {
 	@RestController
 	static class TestController {
 
+		@com.nirvana.internalauth.PublicAccess
 		@GetMapping(URL)
-		ApiResponse<String> requester(@CurrentRequester(required = false) Requester requester) {
-			return ApiResponse.success(requester == null ? "GUEST" : requester.accountUuid().toString());
+		ApiResponse<String> requester(@LoginAccount(required = false) CurrentAccount requester) {
+			return ApiResponse.success(requester == null ? "GUEST" : requester.accountId().toString());
 		}
 
+		@com.nirvana.internalauth.PublicAccess
 		@GetMapping({"/actuator/health", "/v3/api-docs", "/swagger-ui/index.html"})
 		String unchecked() {
 			return "ok";

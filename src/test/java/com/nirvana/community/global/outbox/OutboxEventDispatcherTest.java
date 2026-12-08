@@ -14,21 +14,28 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.KafkaException;
+import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 
 // 발송기가 이벤트를 보내고 결과를 상태로 남기는지, 실패가 다른 이벤트를 막지 않는지 확인한다. Kafka·Repository는 가짜(Mock)다. (MED-INT-02)
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class OutboxEventDispatcherTest {
 
-	private static final String TOPIC = "media-lifecycle";
+	private static final String TOPIC = "nirvana.media.media-lifecycle";
+	private static final int PARTITION = 2;
+	private static final long OFFSET = 41L;
 
 	@Mock
 	private OutboxEventRepository outboxEventRepository;
@@ -53,6 +60,19 @@ class OutboxEventDispatcherTest {
 		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
 		assertThat(event.getPublishedAt()).isNotNull();
 		verify(outboxEventRepository).save(event);
+	}
+
+	@Test
+	void MediaDetached도_같은_토픽으로_같은_키를_써서_보낸다() {
+		OutboxEvent event = OutboxEvent.pending(UUID.randomUUID(), "POST", UUID.randomUUID(),
+			OutboxEventRecorder.MEDIA_DETACHED, "{\"eventType\":\"MediaDetached\"}", LocalDateTime.now());
+		givenDue(event);
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		verify(kafkaTemplate).send(TOPIC, "POST:" + event.getAggregateUuid(), "{\"eventType\":\"MediaDetached\"}");
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
 	}
 
 	@Test
@@ -95,6 +115,40 @@ class OutboxEventDispatcherTest {
 	}
 
 	@Test
+	void 발송_로그에는_eventId_eventType_topic_partition_offset만_남기고_payload는_남기지_않는다(CapturedOutput output) {
+		OutboxEvent event = mediaAttached("{\"secret\":\"본문-값\"}");
+		givenDue(event);
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		assertThat(output).contains("eventId=" + event.getEventId(), "eventType=MediaAttached",
+			"topic=" + TOPIC, "partition=" + PARTITION, "offset=" + OFFSET);
+		assertThat(output).doesNotContain("본문-값");
+	}
+
+	@Test
+	void 열_번째_실패에서_FAILED로_두고_ERROR로_남긴다(CapturedOutput output) {
+		OutboxEvent event = mediaAttached("{\"secret\":\"본문-값\"}");
+		for (int attempt = 1; attempt < 9; attempt++) {
+			event.recordFailure("실패", LocalDateTime.now().minusHours(1));
+		}
+		givenDue(event);
+		given(kafkaTemplate.send(anyString(), anyString(), anyString()))
+			.willReturn(CompletableFuture.failedFuture(new KafkaException("메시지가 너무 크다")));
+
+		dispatcher.dispatch();
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDING);
+		assertThat(event.getAttemptCount()).isEqualTo(9);
+
+		dispatcher.dispatch();
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.FAILED);
+		assertThat(event.getAttemptCount()).isEqualTo(10);
+		assertThat(output).contains("ERROR").contains("FAILED").contains("eventId=" + event.getEventId());
+		assertThat(output).doesNotContain("본문-값");
+	}
+
+	@Test
 	void 토픽이_정해지지_않은_이벤트_종류는_보내지_않고_실패로_남긴다() {
 		OutboxEvent unknown = OutboxEvent.pending(UUID.randomUUID(), "POST", UUID.randomUUID(), "SomethingElse",
 			"{}", LocalDateTime.now());
@@ -123,7 +177,9 @@ class OutboxEventDispatcherTest {
 	}
 
 	private static CompletableFuture<SendResult<String, String>> sent() {
-		return CompletableFuture.completedFuture(null);
+		RecordMetadata metadata = new RecordMetadata(new TopicPartition(TOPIC, PARTITION), OFFSET, 0, 0L, 0, 0);
+		return CompletableFuture.completedFuture(new SendResult<>(new ProducerRecord<>(TOPIC, "key", "value"),
+			metadata));
 	}
 
 	private static OutboxEvent mediaAttached(String payload) {

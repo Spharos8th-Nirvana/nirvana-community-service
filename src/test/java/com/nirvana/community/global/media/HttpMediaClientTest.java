@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
@@ -36,6 +37,8 @@ class HttpMediaClientTest {
 	private static final UUID FIRST = UUID.fromString("a1b20000-0000-4000-8000-000000000002");
 	private static final UUID SECOND = UUID.fromString("c3d40000-0000-4000-8000-000000000003");
 
+	private static final String INTERNAL_TOKEN = "community-media-test-secret-0123456789";
+
 	private MockRestServiceServer server;
 	private HttpMediaClient mediaClient;
 
@@ -43,13 +46,14 @@ class HttpMediaClientTest {
 	void setUp() {
 		RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
 		server = MockRestServiceServer.bindTo(builder).build();
-		mediaClient = new HttpMediaClient(builder.build());
+		mediaClient = new HttpMediaClient(builder.build(), INTERNAL_TOKEN);
 	}
 
 	@Test
 	void 사용자와_파일_목록을_보내고_파일별_결과를_요청_순서대로_받는다() {
 		server.expect(requestTo(CHECK_URL))
 			.andExpect(method(HttpMethod.POST))
+			.andExpect(header("X-Internal-Token", INTERNAL_TOKEN))
 			.andExpect(content().json("""
 				{"userUuid":"%s","mediaUuids":["%s","%s"]}
 				""".formatted(USER_UUID, FIRST, SECOND), true))
@@ -110,7 +114,7 @@ class HttpMediaClientTest {
 	@Test
 	void 미디어_서비스에_연결하지_못하면_응답하지_않은_것으로_본다() {
 		// 1번 포트는 열려 있지 않아 연결이 바로 거절된다.
-		HttpMediaClient unreachable = new HttpMediaClient("http://localhost:1");
+		HttpMediaClient unreachable = new HttpMediaClient("http://localhost:1", INTERNAL_TOKEN);
 
 		assertUnavailable(() -> unreachable.checkAttachability(USER_UUID, List.of(FIRST)));
 	}

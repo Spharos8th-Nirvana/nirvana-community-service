@@ -20,6 +20,7 @@ import com.nirvana.community.global.auth.InternalAuthTestSupport;
 import com.nirvana.community.global.response.ApiResponse;
 
 // 실제 MVC 응답 JSON에서 LocalDateTime이 초 단위 + Z로 나가는지 확인한다. DB 연결이 필요 없다.
+@org.springframework.boot.autoconfigure.ImportAutoConfiguration(com.nirvana.internalauth.InternalAuthConfiguration.class)
 @WebMvcTest(controllers = JacksonTimeConfigTest.TimeController.class,
 	properties = InternalAuthTestSupport.SECRET_PROPERTY)
 @Import({JacksonTimeConfig.class, JacksonTimeConfigTest.TimeController.class})
@@ -50,6 +51,7 @@ class JacksonTimeConfigTest {
 	@RestController
 	static class TimeController {
 
+		@com.nirvana.internalauth.PublicAccess
 		@GetMapping("/test/time")
 		ApiResponse<TimeResponse> time() {
 			return ApiResponse.success(new TimeResponse(

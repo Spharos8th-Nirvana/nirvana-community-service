@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.board.controller;
 
+import com.nirvana.internalauth.PublicAccess;
+
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +29,7 @@ public class BoardCategoryController {
 		description = "게시판의 사용 중인 카테고리를 sortOrder 오름차순으로 조회한다. 보관된 카테고리는 빠진다. "
 			+ "카테고리를 쓰지 않는 게시판이면 빈 목록이다. 로그인 없이 호출할 수 있다. "
 			+ "게시판이 없거나 운영 중이 아니면 404. (COM-BRD-20)")
+	@PublicAccess
 	@GetMapping("/api/v1/boards/{boardCode}/categories")
 	public ApiResponse<List<BoardCategoryResponse>> getCategories(@PathVariable String boardCode) {
 		return ApiResponse.success(boardCategoryService.getActiveCategories(boardCode));

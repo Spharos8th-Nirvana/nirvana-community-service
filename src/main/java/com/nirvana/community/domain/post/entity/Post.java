@@ -173,16 +173,17 @@ public class Post extends BaseTimeEntity {
 	}
 
 	// 행을 지우지 않고 삭제 표시만 한다. 상태(status)는 바꾸지 않는다. (COM-PST-09, COM-PST-12)
-	// 작성자 본인 또는 ADMIN만 삭제한다(COM-BRD-04). 이미 삭제된 글은 그대로 두어 같은 결과로 끝난다(COM-PST-15).
-	public void delete(Requester requester) {
+	// 작성자 본인 또는 ADMIN만 삭제한다(COM-BRD-04). 이미 삭제된 글은 그대로 두고 false를 준다(COM-PST-15).
+	public boolean delete(Requester requester) {
 		if (!isWrittenBy(requester) && !isAdmin(requester)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
 		}
 		if (deleted) {
-			return;
+			return false;
 		}
 		this.deleted = true;
 		this.updateByType = requester.accountType();
+		return true;
 	}
 
 	// 이 요청자에게 글이 있는 것으로 보이는지. false면 없는 글(404)로 응답한다. (4.5)

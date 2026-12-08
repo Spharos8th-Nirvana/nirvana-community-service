@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.review.controller;
 
+import com.nirvana.internalauth.CurrentAccount;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -15,7 +17,6 @@ import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewWrittenRequest;
 import com.nirvana.community.domain.review.dto.ReviewWrittenResponse;
 import com.nirvana.community.domain.review.dto.UpdateReviewRequest;
-import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 import com.nirvana.community.global.response.PageResponse;
 
@@ -34,7 +35,7 @@ public interface ReviewControllerDocs {
 			+ "thumbnailUrl은 대표 이미지 주소이고 대표 이미지가 없으면 null이다. "
 			+ "(COM-REV-06, COM-REV-10, COM-PST-21)")
 	ApiResponse<PageResponse<ReviewSummaryResponse>> list(
-		@Parameter(hidden = true) @Nullable Requester requester,
+		@Parameter(hidden = true) @Nullable CurrentAccount account,
 		@ParameterObject ReviewSearchRequest search,
 		@ParameterObject Pageable pageable);
 
@@ -44,7 +45,7 @@ public interface ReviewControllerDocs {
 			+ "삭제한 후기는 빼고, 관리자가 숨긴 후기는 hidden=true로 준다. sort 값은 무시한다. "
 			+ "thumbnailUrl은 대표 이미지 주소이고 대표 이미지가 없으면 null이다. (COM-REV-07, COM-REV-10, COM-PST-21)")
 	ApiResponse<PageResponse<MyReviewSummaryResponse>> listMine(
-		@Parameter(hidden = true) Requester requester,
+		@Parameter(hidden = true) CurrentAccount account,
 		@ParameterObject Pageable pageable);
 
 	@Operation(
@@ -53,7 +54,7 @@ public interface ReviewControllerDocs {
 			+ "요청한 순서대로 예약마다 written을 주고, 같은 예약은 한 번만 준다. "
 			+ "내가 쓴 후기만 보며 삭제·숨김 후기도 쓴 것(true)으로 본다. (COM-REV-08)")
 	ApiResponse<List<ReviewWrittenResponse>> listWritten(
-		@Parameter(hidden = true) Requester requester,
+		@Parameter(hidden = true) CurrentAccount account,
 		@ParameterObject ReviewWrittenRequest request);
 
 	@Operation(
@@ -62,7 +63,7 @@ public interface ReviewControllerDocs {
 			+ "제목·본문·대표 이미지만 받고 규칙은 게시글 수정과 같다. 예약·사찰·프로그램은 바뀌지 않는다. (COM-REV-04)")
 	ApiResponse<UpdatePostResponse> update(
 		UUID postUuid,
-		@Parameter(hidden = true) Requester requester,
+		@Parameter(hidden = true) CurrentAccount account,
 		UpdateReviewRequest request);
 
 	@Operation(
@@ -71,5 +72,5 @@ public interface ReviewControllerDocs {
 			+ "삭제 표시만 하며 다시 요청해도 204다. 삭제한 후기의 예약으로는 다시 쓸 수 없다. (COM-REV-05)")
 	ResponseEntity<Void> delete(
 		UUID postUuid,
-		@Parameter(hidden = true) Requester requester);
+		@Parameter(hidden = true) CurrentAccount account);
 }

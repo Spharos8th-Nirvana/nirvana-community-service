@@ -1,9 +1,10 @@
 package com.nirvana.community.domain.like.controller;
 
+import com.nirvana.internalauth.CurrentAccount;
+
 import java.util.UUID;
 
 import com.nirvana.community.domain.like.dto.PostLikeResponse;
-import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +22,7 @@ public interface PostLikeControllerDocs {
 			+ "(COM-LIK-01, COM-LIK-04, COM-LIK-05, COM-LIK-12)")
 	ApiResponse<PostLikeResponse> like(
 		UUID postUuid,
-		@Parameter(hidden = true) Requester requester);
+		@Parameter(hidden = true) CurrentAccount account);
 
 	@Operation(
 		summary = "게시글 좋아요 취소",
@@ -29,5 +30,5 @@ public interface PostLikeControllerDocs {
 			+ "누를 수 없는 글(숨김·삭제 등)은 취소도 할 수 없다. (COM-LIK-02, COM-LIK-04, COM-LIK-05)")
 	ApiResponse<PostLikeResponse> unlike(
 		UUID postUuid,
-		@Parameter(hidden = true) Requester requester);
+		@Parameter(hidden = true) CurrentAccount account);
 }

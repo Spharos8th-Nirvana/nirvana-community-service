@@ -3,16 +3,19 @@ package com.nirvana.community.global.outbox;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import org.apache.kafka.clients.producer.RecordMetadata;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.data.domain.Limit;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -25,10 +28,12 @@ import lombok.extern.slf4j.Slf4j;
 @ConditionalOnBooleanProperty(name = "community.outbox.dispatch.enabled", matchIfMissing = true)
 public class OutboxEventDispatcher {
 
-	private static final String DISPATCH_DELAY = "${community.outbox.dispatch.fixed-delay:PT5S}";
+	private static final String DISPATCH_DELAY = "${community.outbox.dispatch.fixed-delay:PT1S}";
 	// 한 번에 읽어 보내는 이벤트 수.
 	private static final int BATCH_SIZE = 100;
-	// 보낸 결과를 기다리는 시간. producer의 max.block.ms + delivery.timeout.ms보다 길게 둔다.
+	private static final Set<String> MEDIA_LIFECYCLE_EVENT_TYPES = Set.of(OutboxEventRecorder.MEDIA_ATTACHED,
+		OutboxEventRecorder.MEDIA_DETACHED);
+	// 보낸 결과를 기다리는 시간. producer의 max.block.ms(2초) + delivery.timeout.ms(6초)보다 길게 둔다.
 	private static final Duration SEND_TIMEOUT = Duration.ofSeconds(10);
 
 	private final OutboxEventRepository outboxEventRepository;
@@ -37,13 +42,13 @@ public class OutboxEventDispatcher {
 
 	public OutboxEventDispatcher(OutboxEventRepository outboxEventRepository,
 		KafkaTemplate<String, String> kafkaTemplate,
-		@Value("${community.outbox.topics.media-lifecycle:media-lifecycle}") String mediaLifecycleTopic) {
+		@Value("${community.outbox.topics.media-lifecycle:nirvana.media.media-lifecycle}") String mediaLifecycleTopic) {
 		this.outboxEventRepository = outboxEventRepository;
 		this.kafkaTemplate = kafkaTemplate;
 		this.mediaLifecycleTopic = mediaLifecycleTopic;
 	}
 
-	// 기본 5초마다 돈다. Kafka에 닿지 못하면 이벤트를 그대로 두고 다음 실행에 보낸다.
+	// 기본 1초마다 돈다. Kafka에 닿지 못하면 이벤트를 그대로 두고 다음 실행에 보낸다.
 	@Scheduled(initialDelayString = DISPATCH_DELAY, fixedDelayString = DISPATCH_DELAY)
 	public void dispatch() {
 		try {
@@ -65,43 +70,66 @@ public class OutboxEventDispatcher {
 
 	// 보낸 결과를 상태로 남긴다. Kafka에 닿지 못했으면 이벤트를 그대로 두고 false를 돌려 이번 실행을 멈춘다.
 	private boolean publish(OutboxEvent event) {
-		Throwable failure = send(event);
-		if (failure == null) {
-			event.markPublished(LocalDateTime.now());
-			outboxEventRepository.save(event);
-			return true;
+		SendResult<String, String> result;
+		try {
+			result = send(event);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return handleFailure(event, e);
+		} catch (ExecutionException e) {
+			return handleFailure(event, e.getCause() == null ? e : e.getCause());
+		} catch (TimeoutException | RuntimeException e) {
+			return handleFailure(event, e);
 		}
+		event.markPublished(LocalDateTime.now());
+		outboxEventRepository.save(event);
+		logPublished(event, result);
+		return true;
+	}
+
+	// 이벤트를 Kafka로 보내고 결과를 기다린다.
+	private SendResult<String, String> send(OutboxEvent event)
+		throws InterruptedException, ExecutionException, TimeoutException {
+		return kafkaTemplate.send(topicOf(event), event.messageKey(), event.getPayload())
+			.get(SEND_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+	}
+
+	// 실패를 기록한다. Kafka에 닿지 못한 실패는 세지 않고 false를 돌려 이번 실행을 멈춘다.
+	private boolean handleFailure(OutboxEvent event, Throwable failure) {
 		if (isUnreachable(failure)) {
-			log.warn("Kafka에 닿지 못해 아웃박스 발송을 멈춘다. 다음 실행에 같은 이벤트부터 다시 보낸다. eventId={}, cause={}",
-				event.getEventId(), describe(failure));
+			log.warn("Kafka에 닿지 못해 아웃박스 발송을 멈춘다. 다음 실행에 같은 이벤트부터 다시 보낸다. eventId={}, eventType={}, cause={}",
+				event.getEventId(), event.getEventType(), describe(failure));
 			return false;
 		}
 		event.recordFailure(describe(failure), LocalDateTime.now());
 		outboxEventRepository.save(event);
-		log.warn("아웃박스 이벤트 발송 실패. eventId={}, attemptCount={}, status={}, cause={}",
-			event.getEventId(), event.getAttemptCount(), event.getStatus(), describe(failure));
+		logFailure(event, failure);
 		return true;
 	}
 
-	// 성공하면 null, 실패하면 원인을 돌려준다.
-	private @Nullable Throwable send(OutboxEvent event) {
-		try {
-			kafkaTemplate.send(topicOf(event), event.messageKey(), event.getPayload())
-				.get(SEND_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-			return null;
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			return e;
-		} catch (ExecutionException e) {
-			return e.getCause() == null ? e : e.getCause();
-		} catch (TimeoutException | RuntimeException e) {
-			return e;
-		}
+	// 발송 성공을 남긴다. payload는 남기지 않는다.
+	private static void logPublished(OutboxEvent event, @Nullable SendResult<String, String> result) {
+		RecordMetadata metadata = result == null ? null : result.getRecordMetadata();
+		log.info("아웃박스 이벤트 발송. eventId={}, eventType={}, topic={}, partition={}, offset={}",
+			event.getEventId(), event.getEventType(), metadata == null ? null : metadata.topic(),
+			metadata == null ? null : metadata.partition(), metadata == null ? null : metadata.offset());
 	}
 
-	// 지금 이벤트 종류는 MediaAttached 하나다. (MED-INT-02 media-lifecycle)
+	// 발송 실패를 남긴다. 마지막 시도까지 실패해 FAILED가 되면 ERROR로 남긴다.
+	private static void logFailure(OutboxEvent event, Throwable failure) {
+		if (event.getStatus() == OutboxStatus.FAILED) {
+			log.error("아웃박스 이벤트를 더 보내지 않는다(FAILED). eventId={}, eventType={}, attemptCount={}, cause={}",
+				event.getEventId(), event.getEventType(), event.getAttemptCount(), describe(failure));
+			return;
+		}
+		log.warn("아웃박스 이벤트 발송 실패. eventId={}, eventType={}, attemptCount={}, nextAttemptAt={}, cause={}",
+			event.getEventId(), event.getEventType(), event.getAttemptCount(), event.getNextAttemptAt(),
+			describe(failure));
+	}
+
+	// 연결과 해제는 같은 nirvana.media.media-lifecycle 토픽으로 보낸다. (MED-INT-02)
 	private String topicOf(OutboxEvent event) {
-		if (!OutboxEventRecorder.MEDIA_ATTACHED.equals(event.getEventType())) {
+		if (!MEDIA_LIFECYCLE_EVENT_TYPES.contains(event.getEventType())) {
 			throw new IllegalStateException("토픽이 정해지지 않은 이벤트 종류다: " + event.getEventType());
 		}
 		return mediaLifecycleTopic;

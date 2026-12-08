@@ -1,5 +1,11 @@
 package com.nirvana.community.domain.board.controller;
 
+import com.nirvana.internalauth.AccountType;
+
+import com.nirvana.internalauth.RequireAccountType;
+import com.nirvana.internalauth.CurrentAccount;
+import com.nirvana.internalauth.LoginAccount;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -17,8 +23,6 @@ import com.nirvana.community.domain.board.dto.AdminBoardCategoryResponse;
 import com.nirvana.community.domain.board.dto.CreateBoardCategoryRequest;
 import com.nirvana.community.domain.board.dto.UpdateBoardCategoryRequest;
 import com.nirvana.community.domain.board.service.BoardCategoryService;
-import com.nirvana.community.global.auth.AdminOnly;
-import com.nirvana.community.global.auth.CurrentRequester;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.response.ApiResponse;
 
@@ -28,10 +32,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-// 플랫폼 관리자용 카테고리 관리. ADMIN인지는 @AdminOnly(인터셉터)가 Service 호출 전에 확인한다.
+// 플랫폼 관리자용 카테고리 관리. ADMIN인지는 공통 인증 정책가 Service 호출 전에 확인한다.
 // 등록·목록은 게시판 아래에 두고, 카테고리 하나를 다루는 API는 categoryUuid로 가리킨다.
 @Tag(name = "게시판 카테고리 (관리자)", description = "플랫폼 관리자용 게시판 카테고리 관리. ADMIN만 호출 가능")
-@AdminOnly
+@RequireAccountType(AccountType.ADMIN)
 @RestController
 @RequestMapping("/api/v1/admin")
 @RequiredArgsConstructor
@@ -56,8 +60,9 @@ public class AdminBoardCategoryController {
 	@PostMapping("/boards/{boardCode}/categories")
 	public ResponseEntity<ApiResponse<AdminBoardCategoryResponse>> create(
 		@PathVariable String boardCode,
-		@Parameter(hidden = true) @CurrentRequester Requester requester,
+		@Parameter(hidden = true) @LoginAccount CurrentAccount account,
 		@Valid @RequestBody CreateBoardCategoryRequest request) {
+		Requester requester = Requester.from(account);
 		AdminBoardCategoryResponse response = boardCategoryService.create(requester, boardCode, request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
 	}
@@ -69,8 +74,9 @@ public class AdminBoardCategoryController {
 	@PatchMapping("/categories/{categoryUuid}")
 	public ApiResponse<AdminBoardCategoryResponse> update(
 		@PathVariable UUID categoryUuid,
-		@Parameter(hidden = true) @CurrentRequester Requester requester,
+		@Parameter(hidden = true) @LoginAccount CurrentAccount account,
 		@Valid @RequestBody UpdateBoardCategoryRequest request) {
+		Requester requester = Requester.from(account);
 		return ApiResponse.success(boardCategoryService.update(requester, categoryUuid, request));
 	}
 
@@ -81,7 +87,8 @@ public class AdminBoardCategoryController {
 	@PostMapping("/categories/{categoryUuid}/archive")
 	public ResponseEntity<Void> archive(
 		@PathVariable UUID categoryUuid,
-		@Parameter(hidden = true) @CurrentRequester Requester requester) {
+		@Parameter(hidden = true) @LoginAccount CurrentAccount account) {
+		Requester requester = Requester.from(account);
 		boardCategoryService.archive(requester, categoryUuid);
 		return ResponseEntity.noContent().build();
 	}
@@ -93,7 +100,8 @@ public class AdminBoardCategoryController {
 	@PostMapping("/categories/{categoryUuid}/restore")
 	public ResponseEntity<Void> restore(
 		@PathVariable UUID categoryUuid,
-		@Parameter(hidden = true) @CurrentRequester Requester requester) {
+		@Parameter(hidden = true) @LoginAccount CurrentAccount account) {
+		Requester requester = Requester.from(account);
 		boardCategoryService.restore(requester, categoryUuid);
 		return ResponseEntity.noContent().build();
 	}

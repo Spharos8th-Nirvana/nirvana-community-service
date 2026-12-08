@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -27,7 +28,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 	// 단건 조회: 게시글 상세·수정·삭제에서 쓴다. 상태·숨김·삭제와 관계없이 읽는다. 누가 볼 수 있는지는 Post가 판단한다. (COM-PST-23, 4.5)
 	Optional<Post> findByUuid(UUID uuid);
 
-	// 단건 조회: 글 수정에서 쓴다. 같은 글의 수정이 겹치지 않게 행을 잠그고 읽어 본문과 이미지 연결을 함께 맞춘다. (COM-PST-31)
+	// 단건 조회: 글 수정·삭제에서 쓴다. 같은 글의 수정·삭제가 겹치지 않게 행을 잠그고 읽어 본문과 이미지 연결을 함께 맞춘다. (COM-PST-31)
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select p from Post p where p.uuid = :uuid")
 	Optional<Post> findByUuidWithWriteLock(@Param("uuid") UUID uuid);
@@ -104,4 +105,14 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 		group by p.categoryId
 		""")
 	List<CategoryPostCountRow> countVisibleByCategoryIds(@Param("categoryIds") Collection<Long> categoryIds);
+
+	// 회원(USER)이 쓴 글의 작성자 이름을 바꾼다. 화면의 수정 일시가 바뀌지 않게 updatedAt은 그대로 둔다. (COM-INT-01)
+	@Modifying
+	@Query("""
+		update Post p
+		set p.authorName = :authorName, p.updatedAt = p.updatedAt
+		where p.authorUuid = :authorUuid
+			and p.authorType = com.nirvana.community.global.auth.AccountType.USER
+		""")
+	int updateUserAuthorName(@Param("authorUuid") UUID authorUuid, @Param("authorName") String authorName);
 }
