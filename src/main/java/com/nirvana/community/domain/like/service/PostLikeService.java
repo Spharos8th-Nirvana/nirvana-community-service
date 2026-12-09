@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,7 @@ import com.nirvana.community.domain.like.repository.PostLikeRepository;
 import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.service.PostQueryService;
 import com.nirvana.community.domain.post.stats.service.PostStatsWriter;
+import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 
 import lombok.RequiredArgsConstructor;
@@ -56,6 +58,14 @@ public class PostLikeService {
 			? orCountFromLedger(postStatsWriter.decreaseLikeCount(postUuid), post.getId())
 			: postLikeRepository.countByPostIdAndLikedTrue(post.getId());
 		return new PostLikeResponse(likeCount, false);
+	}
+
+	// 단건 조회: 요청자가 이 글에 좋아요를 켜 두었는지 본다. 좋아요는 USER만 누르므로 비회원·다른 계정은 false다. (COM-PST-23)
+	public boolean isLikedBy(Long postId, @Nullable Requester requester) {
+		if (requester == null || requester.accountType() != AccountType.USER) {
+			return false;
+		}
+		return postLikeRepository.existsByPostIdAndUserUuidAndLikedTrue(postId, requester.accountUuid());
 	}
 
 	// 다건 조회: since 뒤에 좋아요가 바뀐 글의 id. 보정 배치가 대상 글을 고를 때 쓴다.
