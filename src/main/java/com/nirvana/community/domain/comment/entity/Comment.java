@@ -141,6 +141,11 @@ public class Comment extends BaseTimeEntity {
 		return deleted || hidden;
 	}
 
+	// 좋아요를 누르거나 취소할 수 있는 댓글인지. 삭제·숨김 댓글은 안 된다. (COM-LIK-03, COM-LIK-12)
+	public boolean isLikeable() {
+		return !deleted && !hidden;
+	}
+
 	// 내용까지 볼 수 있는지. 규칙은 게시글(Post.isContentViewableBy)과 같다. (COM-CMT-06, 4.5)
 	// 삭제 댓글은 아무도 못 보고, 숨김 댓글은 ADMIN과 작성자 본인만 본다.
 	public boolean isContentViewableBy(@Nullable Requester requester) {
