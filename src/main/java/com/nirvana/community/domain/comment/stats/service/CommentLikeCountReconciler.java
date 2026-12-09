@@ -52,9 +52,9 @@ public class CommentLikeCountReconciler {
 		this.gracePeriod = gracePeriod;
 	}
 
-	// 기본 1시간마다 돈다. 실패하면 이번 실행만 멈추고 다음 실행에 다시 시도한다.
-	@Scheduled(initialDelayString = "${community.comment-like-reconcile.fixed-delay:PT1H}",
-		fixedDelayString = "${community.comment-like-reconcile.fixed-delay:PT1H}")
+	// 기본 1분마다 돈다. 실패하면 이번 실행만 멈추고 다음 실행에 다시 시도한다.
+	@Scheduled(initialDelayString = "${community.comment-like-reconcile.fixed-delay:PT1M}",
+		fixedDelayString = "${community.comment-like-reconcile.fixed-delay:PT1M}")
 	public void reconcile() {
 		ReconcileTally tally = new ReconcileTally();
 		try {
