@@ -44,6 +44,7 @@ public enum ErrorCode {
 	COMMENT_DEPTH_EXCEEDED(HttpStatus.BAD_REQUEST, "이 댓글에는 더 이상 답글을 달 수 없습니다."),
 	COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
 	COMMENT_ALREADY_DELETED(HttpStatus.CONFLICT, "삭제된 댓글은 바꿀 수 없습니다."),
+	COMMENT_NOT_LIKEABLE(HttpStatus.CONFLICT, "삭제·숨김된 댓글에는 좋아요를 누르거나 취소할 수 없습니다."),
 	MEDIA_SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "이미지를 확인하지 못해 저장하지 않았습니다. 잠시 후 다시 시도해주세요."),
 	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");
 

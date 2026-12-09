@@ -5,17 +5,16 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nirvana.community.domain.comment.dto.CommentPageRows;
 import com.nirvana.community.domain.comment.dto.CommentResponse;
 import com.nirvana.community.domain.comment.dto.CreateCommentRequest;
 import com.nirvana.community.domain.comment.dto.CreateCommentResponse;
@@ -24,8 +23,8 @@ import com.nirvana.community.domain.comment.dto.UpdateCommentRequest;
 import com.nirvana.community.domain.comment.dto.UpdateCommentResponse;
 import com.nirvana.community.domain.comment.entity.Comment;
 import com.nirvana.community.domain.comment.repository.CommentRepository;
-import com.nirvana.community.domain.post.entity.Post;
-import com.nirvana.community.domain.post.service.PostQueryService;
+import com.nirvana.community.domain.comment.stats.service.CommentStatsReader;
+import com.nirvana.community.domain.like.service.CommentLikeService;
 import com.nirvana.community.domain.post.stats.service.PostStatsWriter;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.author.AuthorNameProvider;
@@ -38,19 +37,18 @@ import lombok.RequiredArgsConstructor;
 // 댓글 API의 순서를 조립한다. 작성·삭제는 트랜잭션을 CommentWriter 안에서만 연다.
 // 작성자 이름 조회, MongoDB 댓글 수 반영처럼 DB 밖의 일은 그 트랜잭션 밖에서 한다. 댓글 수는 MySQL 커밋 뒤에 바꿔
 // 커밋되지 않은 댓글이 수에 들어가지 않고, MongoDB가 늦거나 꺼져도 DB 커넥션을 붙잡지 않는다.
-// 목록·수정은 DB만 쓰므로 메서드에 바로 트랜잭션을 건다.
+// 목록은 MySQL을 CommentQueryService에서 읽고 MongoDB 좋아요 수는 그 뒤에 읽는다. 수정은 DB만 쓰므로 메서드에 바로 트랜잭션을 건다.
 @Service
 @RequiredArgsConstructor
 public class CommentService {
 
-	// 원댓글은 작성순, 같은 시각이면 먼저 쓴 것(id 작은 것) 먼저. 클라이언트의 sort는 받지 않는다. (COM-CMT-03)
-	private static final Sort OLDEST_FIRST = Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));
-
 	private final AuthorNameProvider authorNameProvider;
 	private final CommentWriter commentWriter;
-	private final PostQueryService postQueryService;
+	private final CommentQueryService commentQueryService;
 	private final CommentRepository commentRepository;
 	private final PostStatsWriter postStatsWriter;
+	private final CommentStatsReader commentStatsReader;
+	private final CommentLikeService commentLikeService;
 
 	// 작성자 이름 조회 → (트랜잭션) 확인과 저장 → 댓글 수 +1. (COM-CMT-01, COM-CMT-02, COM-INT-01)
 	// 댓글 수 반영이 실패해도 댓글은 이미 저장됐으므로 성공으로 끝난다(PostStatsWriter가 경고 로그를 남긴다).
@@ -63,19 +61,18 @@ public class CommentService {
 		return CreateCommentResponse.from(comment);
 	}
 
-	// 다건 조회: 댓글 목록. 글 확인(게시글 상세와 같은 기준) → 원댓글 한 페이지 → 답글 한 번에 → 답글을 부모 아래에 묶기.
-	// 글 본문을 볼 수 없는 글(숨김·삭제)은 댓글도 가리므로 빈 페이지를 준다. (COM-CMT-03, COM-CMT-06, COM-CMT-09, 4.5)
-	@Transactional(readOnly = true)
+	// 다건 조회: 댓글 목록. (트랜잭션) 원댓글 한 페이지와 답글 → 좋아요 수·내 좋아요를 한 번에 → 답글을 부모 아래에 묶기.
+	// MongoDB 좋아요 수는 MySQL 읽기 트랜잭션이 끝난 뒤 읽는다. (COM-CMT-03, COM-CMT-06, COM-LIK-03)
 	public PageResponse<CommentResponse> list(UUID postUuid, @Nullable Requester requester, Pageable pageable) {
-		Post post = postQueryService.getVisiblePost(postUuid, requester).post();
-		PageRequest oldestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), OLDEST_FIRST);
-		if (!post.isContentViewableBy(requester)) {
-			return PageResponse.from(Page.empty(oldestFirst));
-		}
-		Page<Comment> roots = commentRepository.findRootsInList(post.getId(), oldestFirst);
-		Map<Long, List<Comment>> repliesByParent = findRepliesByParent(roots.getContent());
-		return PageResponse.from(roots.map(root ->
-			CommentResponse.of(root, buildReplies(root, repliesByParent, requester), requester)));
+		CommentPageRows rows = commentQueryService.listCommentRows(postUuid, requester, pageable);
+		List<Comment> comments = rows.allComments();
+		CommentLikeView likes = new CommentLikeView(
+			commentStatsReader.findLikeCounts(comments.stream().map(Comment::getUuid).toList()),
+			commentLikeService.findLikedCommentIds(comments.stream().map(Comment::getId).toList(), requester));
+		Map<Long, List<Comment>> repliesByParent = rows.replies().stream()
+			.collect(Collectors.groupingBy(Comment::getParentId));
+		return PageResponse.from(rows.roots().map(root ->
+			toResponse(root, buildReplies(root, repliesByParent, requester, likes), requester, likes)));
 	}
 
 	// 댓글 조회 → 작성자·삭제 여부 확인 → 수정. 변경 내용은 트랜잭션이 끝날 때 저장된다. (COM-CMT-04, COM-BRD-04)
@@ -111,26 +108,28 @@ public class CommentService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 	}
 
-	private Map<Long, List<Comment>> findRepliesByParent(List<Comment> roots) {
-		if (roots.isEmpty()) {
-			return Map.of();
-		}
-		List<Long> rootIds = roots.stream().map(Comment::getId).toList();
-		return commentRepository.findRepliesOfRoots(rootIds).stream()
-			.collect(Collectors.groupingBy(Comment::getParentId));
-	}
-
 	// 부모의 답글을 작성순으로 만든다. 삭제·숨김 답글은 그 아래 남는 답글이 있을 때만 자리를 남기고, 없으면 뺀다. (COM-CMT-06)
 	private List<CommentResponse> buildReplies(Comment parent, Map<Long, List<Comment>> repliesByParent,
-		@Nullable Requester requester) {
+		@Nullable Requester requester, CommentLikeView likes) {
 		List<CommentResponse> replies = new ArrayList<>();
 		for (Comment reply : repliesByParent.getOrDefault(parent.getId(), List.of())) {
-			List<CommentResponse> children = buildReplies(reply, repliesByParent, requester);
+			List<CommentResponse> children = buildReplies(reply, repliesByParent, requester, likes);
 			if (reply.isRemoved() && children.isEmpty()) {
 				continue;
 			}
-			replies.add(CommentResponse.of(reply, children, requester));
+			replies.add(toResponse(reply, children, requester, likes));
 		}
 		return replies;
+	}
+
+	private CommentResponse toResponse(Comment comment, List<CommentResponse> replies, @Nullable Requester requester,
+		CommentLikeView likes) {
+		return CommentResponse.of(comment, replies, requester,
+			likes.likeCounts().getOrDefault(comment.getUuid(), 0L),
+			likes.likedCommentIds().contains(comment.getId()));
+	}
+
+	// 한 페이지 댓글의 좋아요 수(문서가 없으면 0)와 요청자가 좋아요를 켜 둔 댓글 id.
+	private record CommentLikeView(Map<UUID, Long> likeCounts, Set<Long> likedCommentIds) {
 	}
 }
