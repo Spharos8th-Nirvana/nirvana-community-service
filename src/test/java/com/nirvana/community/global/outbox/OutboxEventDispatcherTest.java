@@ -34,6 +34,7 @@ import org.springframework.kafka.support.SendResult;
 class OutboxEventDispatcherTest {
 
 	private static final String TOPIC = "nirvana.media.media-lifecycle";
+	private static final String COMMENT_TOPIC = "nirvana.community.comment-lifecycle";
 	private static final int PARTITION = 2;
 	private static final long OFFSET = 41L;
 
@@ -45,7 +46,7 @@ class OutboxEventDispatcherTest {
 
 	@BeforeEach
 	void setUp() {
-		dispatcher = new OutboxEventDispatcher(outboxEventRepository, kafkaTemplate, TOPIC);
+		dispatcher = new OutboxEventDispatcher(outboxEventRepository, kafkaTemplate, TOPIC, COMMENT_TOPIC);
 	}
 
 	@Test

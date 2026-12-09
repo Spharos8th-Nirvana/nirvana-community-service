@@ -3,7 +3,7 @@ package com.nirvana.community.global.outbox;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -31,21 +31,25 @@ public class OutboxEventDispatcher {
 	private static final String DISPATCH_DELAY = "${community.outbox.dispatch.fixed-delay:PT1S}";
 	// 한 번에 읽어 보내는 이벤트 수.
 	private static final int BATCH_SIZE = 100;
-	private static final Set<String> MEDIA_LIFECYCLE_EVENT_TYPES = Set.of(OutboxEventRecorder.MEDIA_ATTACHED,
-		OutboxEventRecorder.MEDIA_DETACHED);
 	// 보낸 결과를 기다리는 시간. producer의 max.block.ms(2초) + delivery.timeout.ms(6초)보다 길게 둔다.
 	private static final Duration SEND_TIMEOUT = Duration.ofSeconds(10);
 
 	private final OutboxEventRepository outboxEventRepository;
 	private final KafkaTemplate<String, String> kafkaTemplate;
-	private final String mediaLifecycleTopic;
+	// 이벤트 종류별 토픽. 미디어 연결·해제는 같은 토픽(MED-INT-02), 댓글 작성은 커뮤니티 토픽(COM-INT-05)이다.
+	private final Map<String, String> topicsByEventType;
 
 	public OutboxEventDispatcher(OutboxEventRepository outboxEventRepository,
 		KafkaTemplate<String, String> kafkaTemplate,
-		@Value("${community.outbox.topics.media-lifecycle:nirvana.media.media-lifecycle}") String mediaLifecycleTopic) {
+		@Value("${community.outbox.topics.media-lifecycle:nirvana.media.media-lifecycle}") String mediaLifecycleTopic,
+		@Value("${community.outbox.topics.comment-lifecycle:nirvana.community.comment-lifecycle}")
+		String commentLifecycleTopic) {
 		this.outboxEventRepository = outboxEventRepository;
 		this.kafkaTemplate = kafkaTemplate;
-		this.mediaLifecycleTopic = mediaLifecycleTopic;
+		this.topicsByEventType = Map.of(
+			OutboxEventRecorder.MEDIA_ATTACHED, mediaLifecycleTopic,
+			OutboxEventRecorder.MEDIA_DETACHED, mediaLifecycleTopic,
+			OutboxEventRecorder.COMMENT_CREATED, commentLifecycleTopic);
 	}
 
 	// 기본 1초마다 돈다. Kafka에 닿지 못하면 이벤트를 그대로 두고 다음 실행에 보낸다.
@@ -127,12 +131,13 @@ public class OutboxEventDispatcher {
 			describe(failure));
 	}
 
-	// 연결과 해제는 같은 nirvana.media.media-lifecycle 토픽으로 보낸다. (MED-INT-02)
+	// 토픽이 없는 이벤트 종류는 예외를 던져 발송 실패로 남긴다(다른 이벤트 발송은 계속한다).
 	private String topicOf(OutboxEvent event) {
-		if (!MEDIA_LIFECYCLE_EVENT_TYPES.contains(event.getEventType())) {
+		String topic = topicsByEventType.get(event.getEventType());
+		if (topic == null) {
 			throw new IllegalStateException("토픽이 정해지지 않은 이벤트 종류다: " + event.getEventType());
 		}
-		return mediaLifecycleTopic;
+		return topic;
 	}
 
 	// 시간 초과(브로커에 닿지 못함)나 중단은 이벤트 탓이 아니라 시도 횟수에 넣지 않는다.
