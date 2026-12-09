@@ -36,20 +36,20 @@ public class OutboxEventDispatcher {
 
 	private final OutboxEventRepository outboxEventRepository;
 	private final KafkaTemplate<String, String> kafkaTemplate;
-	// 이벤트 종류별 토픽. 미디어 연결·해제는 같은 토픽(MED-INT-02), 댓글 작성은 커뮤니티 토픽(COM-INT-05)이다.
+	// 이벤트 종류별 토픽. 미디어 연결·해제는 같은 토픽(MED-INT-02), 그 밖은 이벤트 하나에 토픽 하나다(K-08).
 	private final Map<String, String> topicsByEventType;
 
 	public OutboxEventDispatcher(OutboxEventRepository outboxEventRepository,
 		KafkaTemplate<String, String> kafkaTemplate,
 		@Value("${community.outbox.topics.media-lifecycle:nirvana.media.media-lifecycle}") String mediaLifecycleTopic,
-		@Value("${community.outbox.topics.comment-lifecycle:nirvana.community.comment-lifecycle}")
-		String commentLifecycleTopic) {
+		@Value("${community.outbox.topics.comment-created:nirvana.community.comment-created}")
+		String commentCreatedTopic) {
 		this.outboxEventRepository = outboxEventRepository;
 		this.kafkaTemplate = kafkaTemplate;
 		this.topicsByEventType = Map.of(
 			OutboxEventRecorder.MEDIA_ATTACHED, mediaLifecycleTopic,
 			OutboxEventRecorder.MEDIA_DETACHED, mediaLifecycleTopic,
-			OutboxEventRecorder.COMMENT_CREATED, commentLifecycleTopic);
+			OutboxEventRecorder.COMMENT_CREATED, commentCreatedTopic);
 	}
 
 	// 기본 1초마다 돈다. Kafka에 닿지 못하면 이벤트를 그대로 두고 다음 실행에 보낸다.
