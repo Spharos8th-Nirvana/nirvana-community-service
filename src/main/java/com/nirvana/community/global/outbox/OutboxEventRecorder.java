@@ -26,7 +26,7 @@ public class OutboxEventRecorder {
 	public static final String MEDIA_ATTACHED = "MediaAttached";
 	public static final String MEDIA_DETACHED = "MediaDetached";
 	public static final String COMMENT_CREATED = "CommentCreated";
-	private static final String POST_AGGREGATE_TYPE = "POST";
+	private static final String COMMENT_AGGREGATE_TYPE = "COMMENT";
 	static final String PRODUCER = "community-service";
 	static final int SCHEMA_VERSION = 1;
 	// 분산 추적을 붙이기 전까지 traceparent는 null로 보낸다.
@@ -51,16 +51,16 @@ public class OutboxEventRecorder {
 			new MediaLifecyclePayload(mediaUuids, ownerType, ownerUuid, actorUuid, actorType));
 	}
 
-	// 댓글·답글이 달렸다고 기록한다. 알림 서비스가 받는 사람에게 알림을 만든다. 키는 POST:postUuid다. (COM-INT-05, NTF-040)
+	// 댓글·답글이 달렸다고 기록한다. 알림 서비스가 받는 사람에게 알림을 만든다. 키는 commentUuid다. (COM-INT-05, K-09)
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void recordCommentCreated(UUID commentUuid, UUID postUuid, String boardCode,
 		@Nullable UUID parentCommentUuid, AccountType commenterType, UUID commenterUuid,
 		List<CommentRecipient> recipients) {
-		recordEvent(POST_AGGREGATE_TYPE, postUuid, COMMENT_CREATED, new CommentCreatedPayload(commentUuid, postUuid,
+		recordEvent(COMMENT_AGGREGATE_TYPE, commentUuid, COMMENT_CREATED, new CommentCreatedPayload(commentUuid, postUuid,
 			boardCode, parentCommentUuid, commenterType, commenterUuid, recipients));
 	}
 
-	// 봉투에 담아 PENDING으로 저장한다. 키는 aggregateType:aggregateUuid다.
+	// 봉투에 담아 PENDING으로 저장한다.
 	private void recordEvent(String aggregateType, UUID aggregateUuid, String eventType, Object payload) {
 		UUID eventId = UUID.randomUUID();
 		EventEnvelope envelope = new EventEnvelope(eventId, eventType, SCHEMA_VERSION,
