@@ -13,6 +13,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -20,7 +21,8 @@ import lombok.NoArgsConstructor;
 // 회원 한 명이 댓글 하나에 누른 좋아요. 회원·댓글마다 행은 하나이고 취소해도 지우지 않고 liked만 끈다. (COM-LIK-03, COM-LIK-04)
 @Getter
 @Entity
-@Table(name = "commentLikes")
+@Table(name = "commentLikes", uniqueConstraints = @UniqueConstraint(name = "UK_commentLikes_comment_user",
+	columnNames = {"commentId", "userUuid"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CommentLike extends BaseTimeEntity {
 
