@@ -1,12 +1,20 @@
 package com.nirvana.community.domain.comment.service;
 
+import java.util.List;
 import java.util.UUID;
 
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nirvana.community.domain.comment.dto.CommentPageRows;
 import com.nirvana.community.domain.comment.entity.Comment;
 import com.nirvana.community.domain.comment.repository.CommentRepository;
+import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.service.PostQueryService;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
@@ -20,6 +28,9 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class CommentQueryService {
 
+	// 원댓글은 작성순, 같은 시각이면 먼저 쓴 것(id 작은 것) 먼저. 클라이언트의 sort는 받지 않는다. (COM-CMT-03)
+	private static final Sort OLDEST_FIRST = Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));
+
 	private final CommentRepository commentRepository;
 	private final PostQueryService postQueryService;
 
@@ -32,5 +43,25 @@ public class CommentQueryService {
 			throw new BusinessException(ErrorCode.COMMENT_NOT_LIKEABLE);
 		}
 		return comment;
+	}
+
+	// 다건 조회: 댓글 목록 한 페이지의 원댓글과 그 답글을 읽는다. 글 확인은 게시글 상세와 같은 기준이다.
+	// 글 본문을 볼 수 없는 글(숨김·삭제)은 댓글도 가리므로 빈 페이지를 준다. (COM-CMT-03, COM-CMT-06, COM-CMT-09, 4.5)
+	public CommentPageRows listCommentRows(UUID postUuid, @Nullable Requester requester, Pageable pageable) {
+		Post post = postQueryService.getVisiblePost(postUuid, requester).post();
+		PageRequest oldestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), OLDEST_FIRST);
+		if (!post.isContentViewableBy(requester)) {
+			return new CommentPageRows(Page.empty(oldestFirst), List.of());
+		}
+		Page<Comment> roots = commentRepository.findRootsInList(post.getId(), oldestFirst);
+		return new CommentPageRows(roots, findRepliesOf(roots.getContent()));
+	}
+
+	// 다건 조회: 원댓글 한 페이지의 답글을 한 번의 쿼리로 읽는다.
+	private List<Comment> findRepliesOf(List<Comment> roots) {
+		if (roots.isEmpty()) {
+			return List.of();
+		}
+		return commentRepository.findRepliesOfRoots(roots.stream().map(Comment::getId).toList());
 	}
 }

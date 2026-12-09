@@ -1,10 +1,14 @@
 package com.nirvana.community.domain.like.service;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -13,6 +17,7 @@ import com.nirvana.community.domain.comment.service.CommentQueryService;
 import com.nirvana.community.domain.comment.stats.service.CommentStatsWriter;
 import com.nirvana.community.domain.like.dto.CommentLikeResponse;
 import com.nirvana.community.domain.like.repository.CommentLikeRepository;
+import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 
 import lombok.RequiredArgsConstructor;
@@ -46,6 +51,14 @@ public class CommentLikeService {
 			? orCountFromLedger(commentStatsWriter.decreaseLikeCount(commentUuid), comment.getId())
 			: commentLikeRepository.countByCommentIdAndLikedTrue(comment.getId());
 		return new CommentLikeResponse(likeCount, false);
+	}
+
+	// 다건 조회: 댓글 여러 개 중 요청자가 좋아요를 켜 둔 댓글 id. 비회원·USER가 아닌 계정은 원장을 읽지 않고 빈 값이다. (COM-CMT-03)
+	public Set<Long> findLikedCommentIds(Collection<Long> commentIds, @Nullable Requester requester) {
+		if (requester == null || requester.accountType() != AccountType.USER || commentIds.isEmpty()) {
+			return Set.of();
+		}
+		return new HashSet<>(commentLikeRepository.findLikedCommentIds(requester.accountUuid(), commentIds));
 	}
 
 	// 같은 회원의 동시 첫 요청에서 늦은 쪽의 UNIQUE 위반은 "이미 누른 상태"로 본다. (COM-LIK-04, COM-NFR-03)
