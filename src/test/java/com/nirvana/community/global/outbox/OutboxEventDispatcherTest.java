@@ -77,6 +77,21 @@ class OutboxEventDispatcherTest {
 	}
 
 	@Test
+	void CommentCreated는_댓글_토픽으로_commentUuid를_키로_써서_보낸다() {
+		OutboxEvent event = OutboxEvent.pending(UUID.randomUUID(), "COMMENT", UUID.randomUUID(),
+			OutboxEventRecorder.COMMENT_CREATED, "{\"eventType\":\"CommentCreated\"}", LocalDateTime.now());
+		givenDue(event);
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		verify(kafkaTemplate).send(COMMENT_TOPIC, event.getAggregateUuid().toString(),
+			"{\"eventType\":\"CommentCreated\"}");
+		verify(kafkaTemplate, never()).send(eq(TOPIC), anyString(), anyString());
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
+	}
+
+	@Test
 	void 한_이벤트가_실패해도_다음_이벤트는_보낸다() {
 		OutboxEvent failing = mediaAttached("{\"n\":1}");
 		OutboxEvent next = mediaAttached("{\"n\":2}");
