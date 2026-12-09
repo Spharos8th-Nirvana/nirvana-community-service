@@ -84,6 +84,13 @@ community:
     topic: ${USER_PROFILE_UPDATED_TOPIC:nirvana.member.user-profile-updated}
     # 전환 기간용. Member가 지금 평면 형식으로 보내는 옛 토픽이다. Member가 새 토픽으로 옮기면 지운다.
     legacy-topic: ${LEGACY_PROFILE_UPDATED_TOPIC:nirvana.member.profile-updated}
+  # 예약의 BookingCompleted를 받아 후기 작성권(reviewEligibilities)을 만든다. (COM-REV-01)
+  review-eligibility:
+    # 작성권 수신을 켠다. 끄면 Kafka에 접속하지 않고, 메시지는 켠 뒤에 이어서 읽는다.
+    listener-enabled: ${REVIEW_ELIGIBILITY_LISTENER_ENABLED:true}
+    group-id: community-review-eligibility
+    # 예약 서비스의 BOOKING_LIFECYCLE_TOPIC과 같아야 한다.
+    topic: ${BOOKING_LIFECYCLE_TOPIC:nirvana.booking.booking-lifecycle}
 ---
 spring:
   config:
@@ -185,3 +192,6 @@ community:
   author-nickname:
     # 서버에 아직 Kafka가 없어 수신을 기본으로 끈다. Kafka를 붙이면 env에 AUTHOR_NICKNAME_LISTENER_ENABLED=true를 넣는다.
     listener-enabled: ${AUTHOR_NICKNAME_LISTENER_ENABLED:false}
+  review-eligibility:
+    # 서버에 아직 Kafka가 없어 수신을 기본으로 끈다. Kafka를 붙이면 env에 REVIEW_ELIGIBILITY_LISTENER_ENABLED=true를 넣는다.
+    listener-enabled: ${REVIEW_ELIGIBILITY_LISTENER_ENABLED:false}

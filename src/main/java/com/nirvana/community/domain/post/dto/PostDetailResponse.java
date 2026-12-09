@@ -38,8 +38,9 @@ public record PostDetailResponse(
 	@Nullable Boolean pinned
 ) {
 
-	// 좋아요(likedByMe)·상단 고정(pinned) 기능이 아직 없어 둘 다 항상 false다. 기능이 생기면 실제 값으로 바꾼다.
-	public static PostDetailResponse of(PostDetailRow row, PostCounts counts, @Nullable Requester requester) {
+	// 상단 고정(pinned) 기능이 아직 없어 항상 false다. 기능이 생기면 실제 값으로 바꾼다.
+	public static PostDetailResponse of(PostDetailRow row, PostCounts counts, @Nullable Requester requester,
+		boolean likedByMe) {
 		Post post = row.post();
 		return new PostDetailResponse(
 			post.getUuid(),
@@ -60,7 +61,7 @@ public record PostDetailResponse(
 			counts.likeCount(),
 			counts.commentCount(),
 			post.isWrittenBy(requester),
-			false,
+			likedByMe,
 			false);
 	}
 

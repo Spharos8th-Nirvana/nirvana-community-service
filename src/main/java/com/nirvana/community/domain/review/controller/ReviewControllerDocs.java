@@ -11,6 +11,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 
 import com.nirvana.community.domain.post.dto.UpdatePostResponse;
+import com.nirvana.community.domain.review.dto.CreateReviewRequest;
+import com.nirvana.community.domain.review.dto.CreateReviewResponse;
 import com.nirvana.community.domain.review.dto.MyReviewSummaryResponse;
 import com.nirvana.community.domain.review.dto.ReviewSearchRequest;
 import com.nirvana.community.domain.review.dto.ReviewSummaryResponse;
@@ -25,8 +27,18 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 // 후기 API의 Swagger 문서. 경로·요청 매핑은 ReviewController에 있다.
-@Tag(name = "후기", description = "사찰별·프로그램별 후기 목록 조회, 내가 쓴 후기 목록 조회, 예약별 후기 작성 여부 조회, 후기 수정, 후기 삭제")
+@Tag(name = "후기", description = "후기 작성, 사찰별·프로그램별 후기 목록 조회, 내가 쓴 후기 목록 조회, 예약별 후기 작성 여부 조회, 후기 수정, 후기 삭제")
 public interface ReviewControllerDocs {
+
+	@Operation(
+		summary = "후기 작성",
+		description = "USER만 호출할 수 있다(로그인하지 않으면 401, USER가 아니면 403). 이용을 마친 본인 예약의 bookingUuid로 쓴다. "
+			+ "작성권이 없거나 남의 예약이면 403 REVIEW_NOT_ELIGIBLE, 이미 후기를 쓴 예약이면(삭제한 후기 포함) 409 REVIEW_ALREADY_WRITTEN이다. "
+			+ "사찰·프로그램은 예약 정보에서 복사하고 작성 즉시 공개한다. 제목·본문·대표 이미지 규칙은 게시글 작성과 같다. "
+			+ "(COM-REV-01, COM-REV-02, COM-REV-03, COM-REV-05, COM-REV-09, COM-REV-10)")
+	ResponseEntity<ApiResponse<CreateReviewResponse>> create(
+		@Parameter(hidden = true) CurrentAccount account,
+		CreateReviewRequest request);
 
 	@Operation(
 		summary = "사찰별·프로그램별 후기 목록 조회",

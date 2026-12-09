@@ -5,9 +5,14 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.nirvana.community.domain.post.dto.UpdatePostResponse;
+import com.nirvana.community.domain.post.entity.PostImages;
+import com.nirvana.community.domain.post.service.PostContentSanitizer;
 import com.nirvana.community.domain.post.service.PostService;
+import com.nirvana.community.domain.review.dto.CreateReviewRequest;
+import com.nirvana.community.domain.review.dto.CreateReviewResponse;
 import com.nirvana.community.domain.review.dto.UpdateReviewRequest;
 import com.nirvana.community.global.auth.Requester;
+import com.nirvana.community.global.author.AuthorNameProvider;
 
 import lombok.RequiredArgsConstructor;
 
@@ -19,6 +24,19 @@ public class ReviewService {
 
 	private final ReviewQueryService reviewQueryService;
 	private final PostService postService;
+	private final PostContentSanitizer postContentSanitizer;
+	private final AuthorNameProvider authorNameProvider;
+	private final ReviewWriter reviewWriter;
+
+	// 본문 정제 → 이미지 개수·대표 이미지 확인 → 작성자 이름 조회 → 미디어 확인 → (트랜잭션) 작성권 확인과 저장.
+	// 준비 순서는 게시글 작성과 같다. (COM-REV-01, COM-PST-30, COM-PST-32)
+	public CreateReviewResponse create(Requester requester, CreateReviewRequest request) {
+		String content = postContentSanitizer.sanitize(request.content());
+		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
+		String authorName = authorNameProvider.getAuthorName(requester);
+		postService.validateAttachable(requester, images.mediaUuids());
+		return reviewWriter.create(requester, request.bookingUuid(), authorName, request.title(), content, images);
+	}
 
 	// 후기인지 확인(404) → 게시글 수정(남의 글 403, 삭제된 글 409). reviewDetails는 건드리지 않는다. (COM-REV-04)
 	public UpdatePostResponse update(Requester requester, UUID postUuid, UpdateReviewRequest request) {
