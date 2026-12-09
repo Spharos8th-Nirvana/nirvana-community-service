@@ -374,6 +374,36 @@ class PostWriterMediaTest {
 		return post;
 	}
 
+	@Test
+	void 후기_글은_REVIEW_게시판에_바로_공개로_저장하고_이미지를_연결한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock(BoardType.REVIEW_CODE))
+			.willReturn(board(BoardType.REVIEW_CODE, true));
+		given(postRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+		Post post = postWriter.createReview(USER, "회원", "제목", "<p>글</p>", new PostImages(List.of(KEPT)));
+
+		assertThat(post.getTypeId()).isEqualTo(BOARD_ID);
+		assertThat(post.getCategoryId()).isNull();
+		assertThat(post.getStatus()).isEqualTo(PostStatus.PUBLISHED);
+		assertThat(post.getScheduledAt()).isNotNull();
+		verify(boardPermissionChecker).validateWritable(BOARD_ID, USER);
+		verify(outboxEventRecorder).recordMediaAttached("POST", post.getUuid(), List.of(KEPT),
+			USER.accountUuid(), AccountType.USER);
+	}
+
+	@Test
+	void 이미지_첨부가_꺼진_리뷰_게시판은_이미지가_있는_후기를_거절한다() {
+		given(boardReader.getActiveBoardTypeWithShareLock(BoardType.REVIEW_CODE))
+			.willReturn(board(BoardType.REVIEW_CODE, false));
+
+		assertThatThrownBy(() -> postWriter.createReview(USER, "회원", "제목", "<p>글</p>",
+			new PostImages(List.of(KEPT))))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.IMAGE_NOT_ALLOWED);
+		verify(postRepository, never()).save(any());
+	}
+
 	private Post create(String boardCode, PostImages images) {
 		return postWriter.create(boardCode, USER, "회원", "제목", "<p>글</p>", null, PostStatus.PUBLISHED, images);
 	}

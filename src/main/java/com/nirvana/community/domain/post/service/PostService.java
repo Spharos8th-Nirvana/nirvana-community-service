@@ -144,8 +144,8 @@ public class PostService {
 		return PostDetailResponse.of(row, counts, requester);
 	}
 
-	// 미디어 호출이 DB 커넥션을 붙잡지 않게 트랜잭션 밖에서 한다. 새 이미지가 없으면 부르지 않는다. (COM-INT-04, MED-INT-01)
-	private void validateAttachable(Requester requester, List<UUID> mediaUuids) {
+	// 미디어 호출이 DB 커넥션을 붙잡지 않게 트랜잭션 밖에서 한다. 새 이미지가 없으면 부르지 않는다. 후기 작성도 쓴다. (COM-INT-04, MED-INT-01)
+	public void validateAttachable(Requester requester, List<UUID> mediaUuids) {
 		if (mediaUuids.isEmpty()) {
 			return;
 		}
