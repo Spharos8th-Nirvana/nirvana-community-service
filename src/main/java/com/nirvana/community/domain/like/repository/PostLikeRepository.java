@@ -22,6 +22,9 @@ public interface PostLikeRepository extends JpaRepository<PostLike, Long> {
 	// 없는 행을 잠금 조회하면 MySQL이 빈 구간(gap)을 잠가, 동시에 처음 누른 두 요청이 서로의 INSERT를 막아 교착이 난다.
 	boolean existsByPostIdAndUserUuid(Long postId, UUID userUuid);
 
+	// 단건 조회: 이 회원이 이 글에 좋아요를 켜 둔 상태인지 잠그지 않고 읽는다. 게시글 상세의 likedByMe에 쓴다. (COM-PST-23)
+	boolean existsByPostIdAndUserUuidAndLikedTrue(Long postId, UUID userUuid);
+
 	// 단건 조회: 이 글에 켜져 있는 좋아요 수를 원장에서 센다. 바뀐 것이 없는 요청과 MongoDB 좋아요 수 반영이 실패한 요청의 응답에 쓴다. (COM-LIK-05)
 	long countByPostIdAndLikedTrue(Long postId);
 
