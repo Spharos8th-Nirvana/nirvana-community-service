@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import com.nirvana.community.domain.board.entity.BoardCategory;
 import com.nirvana.community.domain.board.entity.BoardType;
 import com.nirvana.community.domain.board.service.BoardReader;
+import com.nirvana.community.domain.like.service.PostLikeService;
 import com.nirvana.community.domain.post.dto.CreatePostRequest;
 import com.nirvana.community.domain.post.dto.CreatePostResponse;
 import com.nirvana.community.domain.post.dto.MyPostSummaryResponse;
@@ -53,6 +54,7 @@ public class PostService {
 	private final BoardReader boardReader;
 	private final PostStatsReader postStatsReader;
 	private final PostViewCounter postViewCounter;
+	private final PostLikeService postLikeService;
 
 	// 본문 정제 → 이미지 개수·대표 이미지 확인 → 작성자 이름 조회 → 미디어 확인 → (트랜잭션) 확인과 저장·이미지 연결.
 	// 임시저장도 같은 순서다. (COM-PST-01, COM-PST-04, COM-PST-05, COM-PST-30, COM-PST-32)
@@ -126,7 +128,7 @@ public class PostService {
 				counts.getOrDefault(post.postUuid(), PostCounts.ZERO))));
 	}
 
-	// 단건 조회: 게시글 상세. (트랜잭션) 글·게시판·권한·카테고리 → 본문을 볼 수 있는지 → 조회수 세기 → 집계 수 → 응답.
+	// 단건 조회: 게시글 상세. (트랜잭션) 글·게시판·권한·카테고리 → 본문을 볼 수 있는지 → 조회수 세기 → 집계 수 → 내 좋아요 여부 → 응답.
 	// (COM-PST-23, COM-PST-24, COM-LIK-10, COM-LIK-11)
 	// 숨김·삭제로 볼 수 없는 글은 집계 수도 가리므로 MongoDB를 읽지 않는다.
 	// 조회수와 집계 수는 읽기 트랜잭션이 끝난 뒤 따로 처리한다. Redis·MongoDB가 늦거나 꺼져도 DB 커넥션을 붙잡지 않는다.
@@ -141,7 +143,8 @@ public class PostService {
 			postViewCounter.countView(post.getId(), postUuid, requester, clientIp);
 		}
 		PostCounts counts = postStatsReader.getCounts(postUuid);
-		return PostDetailResponse.of(row, counts, requester);
+		boolean likedByMe = postLikeService.isLikedBy(post.getId(), requester);
+		return PostDetailResponse.of(row, counts, requester, likedByMe);
 	}
 
 	// 미디어 호출이 DB 커넥션을 붙잡지 않게 트랜잭션 밖에서 한다. 새 이미지가 없으면 부르지 않는다. (COM-INT-04, MED-INT-01)

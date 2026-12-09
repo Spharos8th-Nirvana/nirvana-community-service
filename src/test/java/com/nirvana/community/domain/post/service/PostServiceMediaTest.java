@@ -23,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.nirvana.community.domain.board.service.BoardReader;
+import com.nirvana.community.domain.like.service.PostLikeService;
 import com.nirvana.community.domain.post.dto.CreatePostRequest;
 import com.nirvana.community.domain.post.dto.UpdatePostRequest;
 import com.nirvana.community.domain.post.entity.Post;
@@ -65,13 +66,15 @@ class PostServiceMediaTest {
 	private PostStatsReader postStatsReader;
 	@Mock
 	private PostViewCounter postViewCounter;
+	@Mock
+	private PostLikeService postLikeService;
 
 	private PostService postService;
 
 	@BeforeEach
 	void setUp() {
 		postService = new PostService(new PostContentSanitizer(CDN_BASE_URL), authorNameProvider, mediaClient,
-			postWriter, postQueryService, boardReader, postStatsReader, postViewCounter);
+			postWriter, postQueryService, boardReader, postStatsReader, postViewCounter, postLikeService);
 	}
 
 	@Test
