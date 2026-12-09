@@ -190,8 +190,8 @@ community:
       # 서버에 아직 Kafka가 없어 발송기를 기본으로 끈다. Kafka를 붙이면 env에 OUTBOX_DISPATCH_ENABLED=true를 넣는다.
       enabled: ${OUTBOX_DISPATCH_ENABLED:false}
   author-nickname:
-    # 기본으로 켠다. 끄려면 env에 AUTHOR_NICKNAME_LISTENER_ENABLED=false. 켜기 전에 DLT 토픽 nirvana.dlt.community-author-nickname을 만들어 둔다.
+    # 기본으로 켠다. 끄려면 env에 AUTHOR_NICKNAME_LISTENER_ENABLED=false. Kafka 토픽 자동 생성이 꺼져 있으면 DLT 토픽 nirvana.dlt.community-author-nickname을 원본 이상 파티션으로 미리 만든다.
     listener-enabled: ${AUTHOR_NICKNAME_LISTENER_ENABLED:true}
   review-eligibility:
-    # 기본으로 켠다. 끄려면 env에 REVIEW_ELIGIBILITY_LISTENER_ENABLED=false. 켜기 전에 DLT 토픽 nirvana.dlt.community-review-eligibility를 만들어 둔다.
+    # 기본으로 켠다. 끄려면 env에 REVIEW_ELIGIBILITY_LISTENER_ENABLED=false. Kafka 토픽 자동 생성이 꺼져 있으면 DLT 토픽 nirvana.dlt.community-review-eligibility를 원본 이상 파티션으로 미리 만든다.
     listener-enabled: ${REVIEW_ELIGIBILITY_LISTENER_ENABLED:true}
