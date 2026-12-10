@@ -142,8 +142,8 @@ class OutboxEventRecorderTest {
 		UUID parentAuthorUuid = UUID.randomUUID();
 		outboxEventRecorder.recordCommentCreated(commentUuid, POST_UUID, "FREE", parentUuid, AccountType.USER,
 			ACTOR_UUID, List.of(
-				new CommentRecipient(AccountType.USER, parentAuthorUuid, CommentRecipient.Reason.COMMENT_REPLY),
-				new CommentRecipient(AccountType.OPERATOR, POST_UUID, CommentRecipient.Reason.POST_COMMENT)));
+				new CommentRecipient(AccountType.USER, parentAuthorUuid, CommentRecipient.Reason.COMMENT_REPLIED),
+				new CommentRecipient(AccountType.OPERATOR, POST_UUID, CommentRecipient.Reason.POST_COMMENTED)));
 		OutboxEvent event = capture();
 
 		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDING);
@@ -168,8 +168,8 @@ class OutboxEventRecorderTest {
 		assertThat(payload.get("commenterType")).isEqualTo("USER");
 		assertThat(payload.get("commenterUuid")).isEqualTo(ACTOR_UUID.toString());
 		assertThat(payload.get("recipients")).isEqualTo(List.of(
-			Map.of("recipientType", "USER", "recipientUuid", parentAuthorUuid.toString(), "reason", "COMMENT_REPLY"),
-			Map.of("recipientType", "OPERATOR", "recipientUuid", POST_UUID.toString(), "reason", "POST_COMMENT")));
+			Map.of("recipientType", "USER", "recipientUuid", parentAuthorUuid.toString(), "reason", "COMMENT_REPLIED"),
+			Map.of("recipientType", "OPERATOR", "recipientUuid", POST_UUID.toString(), "reason", "POST_COMMENTED")));
 	}
 
 	@Test
@@ -182,7 +182,7 @@ class OutboxEventRecorderTest {
 
 		outboxEventRecorder.recordCommentCreated(UUID.randomUUID(), POST_UUID, "FREE", null, AccountType.USER,
 			ACTOR_UUID, List.of(new CommentRecipient(AccountType.USER, UUID.randomUUID(),
-				CommentRecipient.Reason.POST_COMMENT)));
+				CommentRecipient.Reason.POST_COMMENTED)));
 
 		assertThat(capture().getPayload()).contains("\"parentCommentUuid\":null");
 	}

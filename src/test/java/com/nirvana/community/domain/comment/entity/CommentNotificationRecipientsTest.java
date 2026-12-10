@@ -10,7 +10,7 @@ import com.nirvana.community.domain.comment.entity.CommentRecipient.Reason;
 import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 
-// 댓글 알림 받는 사람 규칙(원댓글, 답글, 본인 제외, 중복 제거)을 확인한다. (COM-INT-05)
+// 댓글 알림 받는 사람 규칙(원댓글, 답글, 본인·ADMIN 제외, 중복 제거)을 확인한다. (COM-INT-05)
 class CommentNotificationRecipientsTest {
 
 	private static final Long POST_ID = 1L;
@@ -19,20 +19,20 @@ class CommentNotificationRecipientsTest {
 	private static final Requester COMMENTER = new Requester(UUID.randomUUID(), AccountType.USER);
 
 	@Test
-	void 원댓글이면_글_작성자가_POST_COMMENT로_받는다() {
+	void 원댓글이면_글_작성자가_POST_COMMENTED로_받는다() {
 		Comment comment = root(COMMENTER);
 
 		assertThat(comment.notificationRecipients(POST_AUTHOR.accountType(), POST_AUTHOR.accountUuid(), null))
-			.containsExactly(recipient(POST_AUTHOR, Reason.POST_COMMENT));
+			.containsExactly(recipient(POST_AUTHOR, Reason.POST_COMMENTED));
 	}
 
 	@Test
-	void 답글이면_부모_댓글_작성자는_COMMENT_REPLY_글_작성자는_POST_COMMENT로_받는다() {
+	void 답글이면_부모_댓글_작성자는_COMMENT_REPLIED_글_작성자는_POST_COMMENTED로_받는다() {
 		Comment parent = root(PARENT_AUTHOR);
 		Comment reply = reply(parent, COMMENTER);
 
 		assertThat(reply.notificationRecipients(POST_AUTHOR.accountType(), POST_AUTHOR.accountUuid(), parent))
-			.containsExactly(recipient(PARENT_AUTHOR, Reason.COMMENT_REPLY), recipient(POST_AUTHOR, Reason.POST_COMMENT));
+			.containsExactly(recipient(PARENT_AUTHOR, Reason.COMMENT_REPLIED), recipient(POST_AUTHOR, Reason.POST_COMMENTED));
 	}
 
 	@Test
@@ -49,7 +49,7 @@ class CommentNotificationRecipientsTest {
 		Comment reply = reply(parent, COMMENTER);
 
 		assertThat(reply.notificationRecipients(POST_AUTHOR.accountType(), POST_AUTHOR.accountUuid(), parent))
-			.containsExactly(recipient(POST_AUTHOR, Reason.POST_COMMENT));
+			.containsExactly(recipient(POST_AUTHOR, Reason.POST_COMMENTED));
 	}
 
 	@Test
@@ -62,21 +62,38 @@ class CommentNotificationRecipientsTest {
 	}
 
 	@Test
-	void 글_작성자가_부모_댓글_작성자이기도_하면_COMMENT_REPLY로_한_번만_받는다() {
+	void 글_작성자가_부모_댓글_작성자이기도_하면_COMMENT_REPLIED로_한_번만_받는다() {
 		Comment parent = root(POST_AUTHOR);
 		Comment reply = reply(parent, COMMENTER);
 
 		assertThat(reply.notificationRecipients(POST_AUTHOR.accountType(), POST_AUTHOR.accountUuid(), parent))
-			.containsExactly(recipient(POST_AUTHOR, Reason.COMMENT_REPLY));
+			.containsExactly(recipient(POST_AUTHOR, Reason.COMMENT_REPLIED));
 	}
 
 	@Test
 	void UUID가_같아도_계정_종류가_다르면_다른_사람으로_본다() {
-		Requester sameUuidAdmin = new Requester(COMMENTER.accountUuid(), AccountType.ADMIN);
+		Requester sameUuidOperator = new Requester(COMMENTER.accountUuid(), AccountType.OPERATOR);
 		Comment comment = root(COMMENTER);
 
-		assertThat(comment.notificationRecipients(sameUuidAdmin.accountType(), sameUuidAdmin.accountUuid(), null))
-			.containsExactly(recipient(sameUuidAdmin, Reason.POST_COMMENT));
+		assertThat(comment.notificationRecipients(sameUuidOperator.accountType(), sameUuidOperator.accountUuid(), null))
+			.containsExactly(recipient(sameUuidOperator, Reason.POST_COMMENTED));
+	}
+
+	@Test
+	void ADMIN_글에_쓴_원댓글은_받는_사람이_없다() {
+		Comment comment = root(COMMENTER);
+
+		assertThat(comment.notificationRecipients(AccountType.ADMIN, UUID.randomUUID(), null)).isEmpty();
+	}
+
+	@Test
+	void ADMIN_댓글에_쓴_답글은_글_작성자만_POST_COMMENTED로_받는다() {
+		Requester userPostAuthor = new Requester(UUID.randomUUID(), AccountType.USER);
+		Comment parent = root(new Requester(UUID.randomUUID(), AccountType.ADMIN));
+		Comment reply = reply(parent, COMMENTER);
+
+		assertThat(reply.notificationRecipients(userPostAuthor.accountType(), userPostAuthor.accountUuid(), parent))
+			.containsExactly(recipient(userPostAuthor, Reason.POST_COMMENTED));
 	}
 
 	private static Comment root(Requester author) {

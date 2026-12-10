@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -70,7 +71,8 @@ class CommentWriterCommentCreatedTest {
 		BoardType board = BoardType.create("FREE", "자유",
 			new BoardFeatures(false, true, true, false, false, false, false, 0), UUID.randomUUID());
 		ReflectionTestUtils.setField(board, "id", BOARD_ID);
-		given(postQueryService.getCommentablePost(eq(post.getUuid()), any())).willReturn(post);
+		// ADMIN 글 테스트는 다른 글을 돌려주므로 이 설정을 쓰지 않는다.
+		lenient().when(postQueryService.getCommentablePost(eq(post.getUuid()), any())).thenReturn(post);
 		given(boardReader.getActiveBoardTypeById(BOARD_ID)).willReturn(board);
 	}
 
@@ -82,7 +84,7 @@ class CommentWriterCommentCreatedTest {
 
 		verify(outboxEventRecorder).recordCommentCreated(comment.getUuid(), post.getUuid(), "FREE", null,
 			AccountType.USER, COMMENTER.accountUuid(),
-			List.of(new CommentRecipient(AccountType.USER, POST_AUTHOR.accountUuid(), Reason.POST_COMMENT)));
+			List.of(new CommentRecipient(AccountType.USER, POST_AUTHOR.accountUuid(), Reason.POST_COMMENTED)));
 	}
 
 	@Test
@@ -96,8 +98,8 @@ class CommentWriterCommentCreatedTest {
 
 		verify(outboxEventRecorder).recordCommentCreated(reply.getUuid(), post.getUuid(), "FREE", parent.getUuid(),
 			AccountType.USER, COMMENTER.accountUuid(), List.of(
-				new CommentRecipient(AccountType.OPERATOR, parentAuthor.accountUuid(), Reason.COMMENT_REPLY),
-				new CommentRecipient(AccountType.USER, POST_AUTHOR.accountUuid(), Reason.POST_COMMENT)));
+				new CommentRecipient(AccountType.OPERATOR, parentAuthor.accountUuid(), Reason.COMMENT_REPLIED),
+				new CommentRecipient(AccountType.USER, POST_AUTHOR.accountUuid(), Reason.POST_COMMENTED)));
 	}
 
 	@Test
@@ -107,6 +109,19 @@ class CommentWriterCommentCreatedTest {
 		Comment comment = commentWriter.create(post.getUuid(), POST_AUTHOR, "글쓴이", "댓글", null);
 
 		assertThat(comment.getUuid()).isNotNull();
+		verifyNoInteractions(outboxEventRecorder);
+	}
+
+	@Test
+	void ADMIN_글에_쓴_댓글은_기록하지_않는다() {
+		Post adminPost = Post.create(BOARD_ID, null, new Requester(UUID.randomUUID(), AccountType.ADMIN), "관리자",
+			"제목", "내용", null, null, LocalDateTime.now());
+		ReflectionTestUtils.setField(adminPost, "id", POST_ID);
+		given(postQueryService.getCommentablePost(eq(adminPost.getUuid()), any())).willReturn(adminPost);
+		given(commentRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+		commentWriter.create(adminPost.getUuid(), COMMENTER, "댓글러", "댓글", null);
+
 		verifyNoInteractions(outboxEventRecorder);
 	}
 
