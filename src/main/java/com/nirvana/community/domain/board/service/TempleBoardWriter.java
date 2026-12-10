@@ -1,18 +1,12 @@
 package com.nirvana.community.domain.board.service;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.nirvana.community.domain.board.dto.ManagedTempleBoardResponse;
-import com.nirvana.community.domain.board.dto.TempleBoardResponse;
 import com.nirvana.community.domain.board.entity.BoardType;
 import com.nirvana.community.domain.board.entity.TempleBoard;
 import com.nirvana.community.domain.board.repository.BoardTypeRepository;
@@ -23,7 +17,7 @@ import com.nirvana.community.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
-// 사찰 탭의 DB 트랜잭션 부분. 권한 확인은 TempleBoardService가 이 클래스를 부르기 전에 끝낸다.
+// 사찰 탭 쓰기 트랜잭션. 권한 확인은 TempleBoardService가 이 클래스를 부르기 전에 끝낸다.
 @Component
 @RequiredArgsConstructor
 public class TempleBoardWriter {
@@ -31,28 +25,6 @@ public class TempleBoardWriter {
 	private final TempleBoardRepository templeBoardRepository;
 	private final BoardTypeRepository boardTypeRepository;
 	private final PostQueryService postQueryService;
-
-	// 다건 조회: 사용자용 탭 목록. 켜진 탭 중 게시판 종류도 운영 중인 것만 준다. (COM-BRD-30)
-	@Transactional(readOnly = true)
-	public List<TempleBoardResponse> getActiveTempleBoards(UUID templeUuid) {
-		List<TempleBoard> templeBoards =
-			templeBoardRepository.findAllByTempleUuidAndActiveTrueAndDeletedFalseOrderByIdAsc(templeUuid);
-		Map<Long, BoardType> boardTypes = findBoardTypes(templeBoards);
-		return templeBoards.stream()
-			.filter(templeBoard -> boardTypes.get(templeBoard.getTypeId()).isActive())
-			.map(templeBoard -> TempleBoardResponse.of(templeBoard, boardTypes.get(templeBoard.getTypeId())))
-			.toList();
-	}
-
-	// 다건 조회: 관리용 탭 목록. 꺼둔 탭까지 준다. (COM-BRD-33)
-	@Transactional(readOnly = true)
-	public List<ManagedTempleBoardResponse> getTempleBoards(UUID templeUuid) {
-		List<TempleBoard> templeBoards = templeBoardRepository.findAllByTempleUuidAndDeletedFalseOrderByIdAsc(templeUuid);
-		Map<Long, BoardType> boardTypes = findBoardTypes(templeBoards);
-		return templeBoards.stream()
-			.map(templeBoard -> ManagedTempleBoardResponse.of(templeBoard, boardTypes.get(templeBoard.getTypeId())))
-			.toList();
-	}
 
 	// 같은 종류의 삭제된 탭이 있으면 새로 만들지 않고 복구한다. 삭제되지 않은 탭이 있으면 409. (COM-BRD-31, COM-BRD-34)
 	@Transactional
@@ -106,12 +78,6 @@ public class TempleBoardWriter {
 		} catch (DataIntegrityViolationException exception) {
 			throw new BusinessException(ErrorCode.TEMPLE_BOARD_ALREADY_EXISTS);
 		}
-	}
-
-	private Map<Long, BoardType> findBoardTypes(Collection<TempleBoard> templeBoards) {
-		List<Long> typeIds = templeBoards.stream().map(TempleBoard::getTypeId).distinct().toList();
-		return boardTypeRepository.findAllById(typeIds).stream()
-			.collect(Collectors.toMap(BoardType::getId, Function.identity()));
 	}
 
 	private BoardType getBoardType(String boardCode) {

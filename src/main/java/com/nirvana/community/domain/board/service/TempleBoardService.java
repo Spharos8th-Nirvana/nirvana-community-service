@@ -15,23 +15,24 @@ import com.nirvana.community.global.member.OperatorPermissionChecker;
 import lombok.RequiredArgsConstructor;
 
 // 사찰 게시판 탭 조회·관리. 관리 요청은 그 사찰의 noticeManage(ADMIN은 통과)를 먼저 확인한다. (COM-BRD-03)
-// 원격 권한 확인은 트랜잭션 밖에서 한다. 그래서 이 클래스에는 @Transactional을 붙이지 않고 DB 일은 TempleBoardWriter가 한다.
+// 원격 권한 확인은 트랜잭션 밖에서 한다. 그래서 이 클래스에는 @Transactional을 붙이지 않고, 조회는 BoardReader, 쓰기는 TempleBoardWriter가 한다.
 @Service
 @RequiredArgsConstructor
 public class TempleBoardService {
 
+	private final BoardReader boardReader;
 	private final TempleBoardWriter templeBoardWriter;
 	private final OperatorPermissionChecker operatorPermissionChecker;
 
 	// 다건 조회: 사용자용 탭 목록. 권한 확인이 없다. (COM-BRD-30)
 	public List<TempleBoardResponse> getActiveTempleBoards(UUID templeUuid) {
-		return templeBoardWriter.getActiveTempleBoards(templeUuid);
+		return boardReader.getActiveTempleBoards(templeUuid);
 	}
 
-	// 다건 조회: 관리용 탭 목록. 권한 확인 → (읽기 트랜잭션) 조회. (COM-BRD-33)
+	// 다건 조회: 관리용 탭 목록. 권한 확인 → 조회. (COM-BRD-33)
 	public List<ManagedTempleBoardResponse> getTempleBoards(Requester requester, UUID templeUuid) {
 		operatorPermissionChecker.validateNoticeManageable(requester, templeUuid);
-		return templeBoardWriter.getTempleBoards(templeUuid);
+		return boardReader.getTempleBoards(templeUuid);
 	}
 
 	// 권한 확인 → (트랜잭션) 생성 또는 삭제된 탭 복구. (COM-BRD-31, COM-BRD-34)

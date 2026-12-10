@@ -28,7 +28,7 @@ import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 import com.nirvana.community.global.member.OperatorPermissionChecker;
 
-// 권한 확인을 먼저 하고 통과했을 때만 Writer(트랜잭션)를 부르는지 확인한다. 둘 다 가짜다.
+// 권한 확인을 먼저 하고 통과했을 때만 BoardReader(조회)·Writer(쓰기)를 부르는지 확인한다. 모두 가짜다.
 @ExtendWith(MockitoExtension.class)
 class TempleBoardServiceTest {
 
@@ -36,6 +36,8 @@ class TempleBoardServiceTest {
 	private static final Requester OPERATOR = new Requester(UUID.randomUUID(), AccountType.OPERATOR);
 	private static final ManagedTempleBoardResponse RESPONSE = new ManagedTempleBoardResponse("NOTICE", "해인사 소식", true);
 
+	@Mock
+	private BoardReader boardReader;
 	@Mock
 	private TempleBoardWriter templeBoardWriter;
 	@Mock
@@ -45,7 +47,7 @@ class TempleBoardServiceTest {
 
 	@Test
 	void 사용자_목록은_권한을_묻지_않는다() {
-		given(templeBoardWriter.getActiveTempleBoards(TEMPLE_UUID))
+		given(boardReader.getActiveTempleBoards(TEMPLE_UUID))
 			.willReturn(List.of(new TempleBoardResponse("NOTICE", "해인사 소식")));
 
 		assertThat(templeBoardService.getActiveTempleBoards(TEMPLE_UUID)).hasSize(1);
@@ -55,7 +57,7 @@ class TempleBoardServiceTest {
 	@Test
 	void 권한을_확인한_뒤에_Writer를_부른다() {
 		given(templeBoardWriter.create(TEMPLE_UUID, "NOTICE", "해인사 소식", OPERATOR.accountUuid())).willReturn(RESPONSE);
-		given(templeBoardWriter.getTempleBoards(TEMPLE_UUID)).willReturn(List.of(RESPONSE));
+		given(boardReader.getTempleBoards(TEMPLE_UUID)).willReturn(List.of(RESPONSE));
 		given(templeBoardWriter.rename(TEMPLE_UUID, "NOTICE", "공지", OPERATOR.accountUuid())).willReturn(RESPONSE);
 
 		assertThat(templeBoardService.create(OPERATOR, TEMPLE_UUID, new CreateTempleBoardRequest("NOTICE", "해인사 소식")))
@@ -66,11 +68,11 @@ class TempleBoardServiceTest {
 		templeBoardService.activate(OPERATOR, TEMPLE_UUID, "NOTICE");
 		templeBoardService.delete(OPERATOR, TEMPLE_UUID, "NOTICE");
 
-		InOrder order = inOrder(operatorPermissionChecker, templeBoardWriter);
+		InOrder order = inOrder(operatorPermissionChecker, boardReader, templeBoardWriter);
 		order.verify(operatorPermissionChecker).validateNoticeManageable(OPERATOR, TEMPLE_UUID);
 		order.verify(templeBoardWriter).create(TEMPLE_UUID, "NOTICE", "해인사 소식", OPERATOR.accountUuid());
 		order.verify(operatorPermissionChecker).validateNoticeManageable(OPERATOR, TEMPLE_UUID);
-		order.verify(templeBoardWriter).getTempleBoards(TEMPLE_UUID);
+		order.verify(boardReader).getTempleBoards(TEMPLE_UUID);
 		order.verify(operatorPermissionChecker).validateNoticeManageable(OPERATOR, TEMPLE_UUID);
 		order.verify(templeBoardWriter).rename(TEMPLE_UUID, "NOTICE", "공지", OPERATOR.accountUuid());
 		order.verify(operatorPermissionChecker).validateNoticeManageable(OPERATOR, TEMPLE_UUID);
@@ -82,7 +84,7 @@ class TempleBoardServiceTest {
 	}
 
 	@Test
-	void 권한이_없으면_모든_관리_요청이_403이고_Writer를_부르지_않는다() {
+	void 권한이_없으면_모든_관리_요청이_403이고_조회도_쓰기도_부르지_않는다() {
 		willThrow(new BusinessException(ErrorCode.FORBIDDEN))
 			.given(operatorPermissionChecker).validateNoticeManageable(OPERATOR, TEMPLE_UUID);
 
@@ -95,18 +97,18 @@ class TempleBoardServiceTest {
 		expectError(() -> templeBoardService.activate(OPERATOR, TEMPLE_UUID, "NOTICE"), ErrorCode.FORBIDDEN);
 		expectError(() -> templeBoardService.delete(OPERATOR, TEMPLE_UUID, "NOTICE"), ErrorCode.FORBIDDEN);
 
-		verifyNoInteractions(templeBoardWriter);
+		verifyNoInteractions(boardReader, templeBoardWriter);
 	}
 
 	@Test
-	void Member가_응답하지_않으면_503이고_Writer를_부르지_않는다() {
+	void Member가_응답하지_않으면_503이고_조회도_쓰기도_부르지_않는다() {
 		willThrow(new BusinessException(ErrorCode.MEMBER_SERVICE_UNAVAILABLE))
 			.given(operatorPermissionChecker).validateNoticeManageable(OPERATOR, TEMPLE_UUID);
 
 		expectError(() -> templeBoardService.create(OPERATOR, TEMPLE_UUID, new CreateTempleBoardRequest("NOTICE", "소식")),
 			ErrorCode.MEMBER_SERVICE_UNAVAILABLE);
 
-		verifyNoInteractions(templeBoardWriter);
+		verifyNoInteractions(boardReader, templeBoardWriter);
 	}
 
 	private void expectError(ThrowingCallable call, ErrorCode errorCode) {

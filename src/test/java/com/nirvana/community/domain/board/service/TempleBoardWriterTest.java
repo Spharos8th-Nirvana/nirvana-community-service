@@ -8,7 +8,6 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,7 +22,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.nirvana.community.domain.board.dto.ManagedTempleBoardResponse;
-import com.nirvana.community.domain.board.dto.TempleBoardResponse;
 import com.nirvana.community.domain.board.entity.BoardFeatures;
 import com.nirvana.community.domain.board.entity.BoardType;
 import com.nirvana.community.domain.board.entity.TempleBoard;
@@ -35,7 +33,7 @@ import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
-// Repository를 가짜(Mock)로 바꿔 사찰 탭 트랜잭션 부분의 규칙만 확인한다. DB가 필요 없다.
+// Repository를 가짜(Mock)로 바꿔 사찰 탭 쓰기 트랜잭션의 규칙만 확인한다. DB가 필요 없다.
 @ExtendWith(MockitoExtension.class)
 class TempleBoardWriterTest {
 
@@ -52,35 +50,6 @@ class TempleBoardWriterTest {
 	private PostQueryService postQueryService;
 	@InjectMocks
 	private TempleBoardWriter templeBoardWriter;
-
-	@Test
-	void 사용자_목록은_게시판_종류가_운영_중인_탭만_준다() {
-		BoardType notice = boardType("NOTICE", NOTICE_ID);
-		BoardType closed = boardType("EVENT", 9L);
-		closed.deactivate(UUID.randomUUID());
-		TempleBoard noticeTab = templeBoard(notice, "해인사 소식");
-		TempleBoard closedTab = templeBoard(closed, "행사");
-		given(templeBoardRepository.findAllByTempleUuidAndActiveTrueAndDeletedFalseOrderByIdAsc(TEMPLE_UUID))
-			.willReturn(List.of(noticeTab, closedTab));
-		given(boardTypeRepository.findAllById(List.of(NOTICE_ID, 9L))).willReturn(List.of(notice, closed));
-
-		List<TempleBoardResponse> responses = templeBoardWriter.getActiveTempleBoards(TEMPLE_UUID);
-
-		assertThat(responses).containsExactly(new TempleBoardResponse("NOTICE", "해인사 소식"));
-	}
-
-	@Test
-	void 관리용_목록은_꺼둔_탭까지_준다() {
-		BoardType notice = boardType("NOTICE", NOTICE_ID);
-		TempleBoard tab = templeBoard(notice, "해인사 소식");
-		tab.deactivate(OPERATOR.accountUuid());
-		given(templeBoardRepository.findAllByTempleUuidAndDeletedFalseOrderByIdAsc(TEMPLE_UUID)).willReturn(List.of(tab));
-		given(boardTypeRepository.findAllById(List.of(NOTICE_ID))).willReturn(List.of(notice));
-
-		List<ManagedTempleBoardResponse> responses = templeBoardWriter.getTempleBoards(TEMPLE_UUID);
-
-		assertThat(responses).containsExactly(new ManagedTempleBoardResponse("NOTICE", "해인사 소식", false));
-	}
 
 	@Test
 	void 같은_종류가_없으면_새로_만들어_저장한다() {
