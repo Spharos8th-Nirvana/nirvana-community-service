@@ -16,7 +16,6 @@ import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
-import com.nirvana.internalauth.InternalAuthFilter;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -32,22 +31,19 @@ public class HttpMemberOperatorPermissionChecker implements OperatorPermissionCh
 	private static final Duration READ_TIMEOUT = Duration.ofSeconds(3);
 
 	private final RestClient restClient;
-	private final String internalToken;
 
 	@Autowired
 	public HttpMemberOperatorPermissionChecker(
-		@Value("${community.member.service-url:${MEMBER_SERVICE_URL:http://localhost:8082}}") String serviceUrl,
-		@Value("${INTERNAL_TOKEN_SECRET}") String internalToken) {
+		@Value("${community.member.service-url:${MEMBER_SERVICE_URL:http://localhost:8082}}") String serviceUrl) {
 		this(RestClient.builder()
 			.baseUrl(serviceUrl)
 			.requestFactory(timeoutRequestFactory())
-			.build(), internalToken);
+			.build());
 	}
 
 	// 테스트가 가짜 서버에 묶은 RestClient를 넣을 때 쓴다.
-	HttpMemberOperatorPermissionChecker(RestClient restClient, String internalToken) {
+	HttpMemberOperatorPermissionChecker(RestClient restClient) {
 		this.restClient = restClient;
-		this.internalToken = internalToken;
 	}
 
 	@Override
@@ -70,7 +66,6 @@ public class HttpMemberOperatorPermissionChecker implements OperatorPermissionCh
 		try {
 			response = restClient.post()
 				.uri(AUTHORIZATION_CHECK_PATH)
-				.header(InternalAuthFilter.INTERNAL_TOKEN, internalToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(new CheckRequest(operatorUuid, templeUuid, action))
 				.retrieve()

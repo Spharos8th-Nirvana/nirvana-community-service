@@ -3,7 +3,7 @@ package com.nirvana.community.global.member;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
@@ -36,7 +36,6 @@ class HttpMemberOperatorPermissionCheckerTest {
 	private static final String CHECK_URL = BASE_URL + "/internal/operator-authorizations/check";
 	private static final UUID OPERATOR_UUID = UUID.fromString("0b1c0000-0000-4000-8000-000000000001");
 	private static final UUID TEMPLE_UUID = UUID.fromString("7e3a0000-0000-4000-8000-000000000002");
-	private static final String INTERNAL_TOKEN = "community-member-test-secret-0123456789";
 
 	private static final Requester OPERATOR = new Requester(OPERATOR_UUID, AccountType.OPERATOR);
 
@@ -47,7 +46,7 @@ class HttpMemberOperatorPermissionCheckerTest {
 	void setUp() {
 		RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
 		server = MockRestServiceServer.bindTo(builder).build();
-		checker = new HttpMemberOperatorPermissionChecker(builder.build(), INTERNAL_TOKEN);
+		checker = new HttpMemberOperatorPermissionChecker(builder.build());
 	}
 
 	@Test
@@ -59,10 +58,12 @@ class HttpMemberOperatorPermissionCheckerTest {
 	}
 
 	@Test
-	void OPERATOR는_내부_토큰과_noticeManage_요청을_보내고_허용되면_통과한다() {
+	void OPERATOR는_인증_헤더_없이_noticeManage_요청을_보내고_허용되면_통과한다() {
 		server.expect(requestTo(CHECK_URL))
 			.andExpect(method(HttpMethod.POST))
-			.andExpect(header("X-Internal-Token", INTERNAL_TOKEN))
+			.andExpect(headerDoesNotExist("X-Internal-Token"))
+			.andExpect(headerDoesNotExist("X-User-Id"))
+			.andExpect(headerDoesNotExist("X-Account-Type"))
 			.andExpect(content().json("""
 				{"operatorUuid":"%s","templeUuid":"%s","action":"noticeManage"}
 				""".formatted(OPERATOR_UUID, TEMPLE_UUID), true))
@@ -127,7 +128,7 @@ class HttpMemberOperatorPermissionCheckerTest {
 	@Test
 	void Member에_연결하지_못하면_거절한다() {
 		// 1번 포트는 열려 있지 않아 연결이 바로 거절된다.
-		HttpMemberOperatorPermissionChecker unreachable = new HttpMemberOperatorPermissionChecker("http://localhost:1", INTERNAL_TOKEN);
+		HttpMemberOperatorPermissionChecker unreachable = new HttpMemberOperatorPermissionChecker("http://localhost:1");
 
 		assertRejected(() -> unreachable.validateNoticeManageable(OPERATOR, TEMPLE_UUID), ErrorCode.MEMBER_SERVICE_UNAVAILABLE);
 	}
