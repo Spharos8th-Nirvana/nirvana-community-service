@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.nirvana.community.domain.board.entity.BoardType;
+import com.nirvana.community.domain.board.entity.TempleBoard;
 import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.post.entity.Post;
@@ -61,6 +62,23 @@ public class PostWriter {
 			: Post.create(boardType.getId(), categoryId, author, authorName, title, content,
 				images.thumbnailMediaUuid(), images.thumbnailUrl(), publishedNow());
 		Post saved = postRepository.save(post);
+		linkImages(saved, images.mediaUuids(), author);
+		return saved;
+	}
+
+	// 게시판 잠금·확인 → 사찰 탭 잠금·확인 → 이미지 허용 확인 → 카테고리 잠금·확인 → 글 생성 → 저장 → 이미지 연결.
+	// 작성 권한은 게시판 권한 행 대신 noticeManage로 본다. PostService가 트랜잭션 전에 확인한다. (COM-PST-03, COM-BRD-03)
+	@Transactional
+	public Post createInTempleBoard(UUID templeUuid, String boardCode, Requester author, String authorName,
+		String title, String content, @Nullable UUID categoryUuid, PostStatus status, PostImages images) {
+		BoardType boardType = getWritableBoardType(boardCode);
+		TempleBoard templeBoard = boardReader.getWritableTempleBoardWithShareLock(templeUuid, boardType);
+		validateImagesAllowed(boardType, images);
+		Long categoryId = resolveCategoryId(boardType, categoryUuid);
+
+		Post saved = postRepository.save(Post.createInTempleBoard(boardType.getId(), templeBoard.getId(), categoryId,
+			author, authorName, title, content, images.thumbnailMediaUuid(), images.thumbnailUrl(), status,
+			publishedNow()));
 		linkImages(saved, images.mediaUuids(), author);
 		return saved;
 	}

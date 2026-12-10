@@ -24,6 +24,7 @@ public enum ErrorCode {
 	TEMPLE_BOARD_ALREADY_EXISTS(HttpStatus.CONFLICT, "이 사찰에 이미 있는 게시판 탭입니다."),
 	TEMPLE_BOARD_TYPE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "사찰 게시판 탭으로 만들 수 없는 게시판 종류입니다."),
 	TEMPLE_BOARD_HAS_POSTS(HttpStatus.CONFLICT, "글이 있는 사찰 게시판 탭은 삭제할 수 없습니다."),
+	TEMPLE_BOARD_INACTIVE(HttpStatus.CONFLICT, "꺼진 사찰 게시판 탭에는 글을 쓸 수 없습니다."),
 	REVIEW_BOARD_WRITE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "리뷰 게시판에는 일반 글을 쓸 수 없습니다."),
 	CATEGORY_REQUIRED(HttpStatus.BAD_REQUEST, "카테고리를 선택해주세요."),
 	CATEGORY_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "카테고리를 쓰지 않는 게시판입니다."),

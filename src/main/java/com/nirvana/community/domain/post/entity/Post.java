@@ -51,7 +51,7 @@ public class Post extends BaseTimeEntity {
 	// 카테고리를 쓰지 않는 게시판의 글은 NULL이다. (COM-PST-02)
 	private Long categoryId;
 
-	// NULL이면 플랫폼 글이다. 사찰 게시판 글은 COM-PST-03에서 다룬다.
+	// 사찰 탭 글이면 그 탭의 id, 플랫폼 글이면 NULL이다. (COM-PST-03)
 	@Column(updatable = false)
 	private Long templeBoardId;
 
@@ -101,11 +101,12 @@ public class Post extends BaseTimeEntity {
 	@Enumerated(EnumType.STRING)
 	private AccountType updateByType;
 
-	private Post(Long typeId, @Nullable Long categoryId, Requester author, String authorName, String title,
+	private Post(Long typeId, @Nullable Long templeBoardId, @Nullable Long categoryId, Requester author, String authorName, String title,
 		String content, @Nullable UUID thumbnailMediaUuid, @Nullable String thumbnailUrl, PostStatus status,
 		@Nullable LocalDateTime publishedAt) {
 		this.uuid = UUID.randomUUID();
 		this.typeId = typeId;
+		this.templeBoardId = templeBoardId;
 		this.categoryId = categoryId;
 		this.authorType = author.accountType();
 		this.authorUuid = author.accountUuid();
@@ -124,15 +125,24 @@ public class Post extends BaseTimeEntity {
 	public static Post create(Long typeId, @Nullable Long categoryId, Requester author, String authorName,
 		String title, String content, @Nullable UUID thumbnailMediaUuid, @Nullable String thumbnailUrl,
 		LocalDateTime publishedAt) {
-		return new Post(typeId, categoryId, author, authorName, title, content, thumbnailMediaUuid, thumbnailUrl,
+		return new Post(typeId, null, categoryId, author, authorName, title, content, thumbnailMediaUuid, thumbnailUrl,
 			PostStatus.PUBLISHED, publishedAt);
 	}
 
 	// 임시저장 글을 만든다. 아직 공개되지 않아 공개 시각(scheduledAt)은 비워 둔다. 작성자 본인만 본다. (COM-PST-05, 4.5)
 	public static Post createDraft(Long typeId, @Nullable Long categoryId, Requester author, String authorName,
 		String title, String content, @Nullable UUID thumbnailMediaUuid, @Nullable String thumbnailUrl) {
-		return new Post(typeId, categoryId, author, authorName, title, content, thumbnailMediaUuid, thumbnailUrl,
+		return new Post(typeId, null, categoryId, author, authorName, title, content, thumbnailMediaUuid, thumbnailUrl,
 			PostStatus.DRAFT, null);
+	}
+
+	// 사찰 탭 글을 만든다. 임시저장이면 공개 시각을 비운다. (COM-PST-03, COM-PST-05)
+	public static Post createInTempleBoard(Long typeId, Long templeBoardId, @Nullable Long categoryId,
+		Requester author, String authorName, String title, String content, @Nullable UUID thumbnailMediaUuid,
+		@Nullable String thumbnailUrl, PostStatus status, LocalDateTime now) {
+		LocalDateTime publishedAt = status == PostStatus.DRAFT ? null : now;
+		return new Post(typeId, templeBoardId, categoryId, author, authorName, title, content, thumbnailMediaUuid,
+			thumbnailUrl, status, publishedAt);
 	}
 
 	// 수정할 수 있는 요청자인지 확인한다. 작성자 본인만 수정하고 ADMIN도 남의 글은 수정하지 않는다(COM-BRD-04).
@@ -209,6 +219,11 @@ public class Post extends BaseTimeEntity {
 	// 댓글을 달 수 있는 글인지. 공개 상태이고 숨김·삭제되지 않은 글에만 댓글을 쓴다. (COM-CMT-01)
 	public boolean isCommentable() {
 		return status == PostStatus.PUBLISHED && !hidden && !deleted;
+	}
+
+	// 사찰 탭 글인지. (COM-PST-03)
+	public boolean isTemplePost() {
+		return templeBoardId != null;
 	}
 
 	// 요청자가 이 글의 작성자인지. 비회원(null)은 작성자가 아니다. 다른 계정 종류끼리 UUID가 겹쳐도 구분되게 종류도 본다.

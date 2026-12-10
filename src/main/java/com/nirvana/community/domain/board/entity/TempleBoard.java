@@ -99,6 +99,21 @@ public class TempleBoard extends BaseTimeEntity {
 		this.updatedBy = updatedBy;
 	}
 
+	// 글을 쓸 수 있는 탭인지 확인한다. 삭제된 탭은 404, 꺼진 탭은 409. (COM-PST-03, COM-BRD-32)
+	public void validateWritable() {
+		if (deleted) {
+			throw new BusinessException(ErrorCode.TEMPLE_BOARD_NOT_FOUND);
+		}
+		if (!active) {
+			throw new BusinessException(ErrorCode.TEMPLE_BOARD_INACTIVE);
+		}
+	}
+
+	// 사용자에게 보이는 탭인지. 켜져 있고 삭제되지 않아야 한다. (COM-BRD-30)
+	public boolean isOpen() {
+		return active && !deleted;
+	}
+
 	// 글이 없는지는 부르는 쪽이 확인한다. (COM-BRD-32)
 	public void delete(UUID updatedBy) {
 		this.deleted = true;

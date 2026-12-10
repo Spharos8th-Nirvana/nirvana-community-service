@@ -36,6 +36,7 @@ import com.nirvana.community.global.author.AuthorNameProvider;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 import com.nirvana.community.global.media.MediaClient;
+import com.nirvana.community.global.member.OperatorPermissionChecker;
 import com.nirvana.community.global.response.ErrorDetail;
 import com.nirvana.community.global.response.PageResponse;
 
@@ -55,6 +56,7 @@ public class PostService {
 	private final PostStatsReader postStatsReader;
 	private final PostViewCounter postViewCounter;
 	private final PostLikeService postLikeService;
+	private final OperatorPermissionChecker operatorPermissionChecker;
 
 	// 본문 정제 → 이미지 개수·대표 이미지 확인 → 작성자 이름 조회 → 미디어 확인 → (트랜잭션) 확인과 저장·이미지 연결.
 	// 임시저장도 같은 순서다. (COM-PST-01, COM-PST-04, COM-PST-05, COM-PST-30, COM-PST-32)
@@ -66,6 +68,20 @@ public class PostService {
 		validateAttachable(requester, images.mediaUuids());
 		Post post = postWriter.create(boardCode, requester, authorName, request.title(), content,
 			request.categoryUuid(), request.statusOrDefault(), images);
+		return CreatePostResponse.from(post);
+	}
+
+	// 그 사찰 noticeManage 확인 → 본문 정제 → 이미지 확인 → 작성자 이름 → 미디어 확인 → (트랜잭션) 탭 확인과 저장.
+	// 원격 권한 확인은 DB 커넥션을 붙잡지 않게 트랜잭션 밖에서 먼저 한다. (COM-PST-03, COM-BRD-03, COM-BRD-34)
+	public CreatePostResponse createInTempleBoard(Requester requester, UUID templeUuid, String boardCode,
+		CreatePostRequest request) {
+		operatorPermissionChecker.validateNoticeManageable(requester, templeUuid);
+		String content = postContentSanitizer.sanitize(request.content());
+		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
+		String authorName = authorNameProvider.getAuthorName(requester);
+		validateAttachable(requester, images.mediaUuids());
+		Post post = postWriter.createInTempleBoard(templeUuid, boardCode, requester, authorName, request.title(),
+			content, request.categoryUuid(), request.statusOrDefault(), images);
 		return CreatePostResponse.from(post);
 	}
 

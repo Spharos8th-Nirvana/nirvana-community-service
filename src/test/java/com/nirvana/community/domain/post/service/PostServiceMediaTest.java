@@ -33,6 +33,7 @@ import com.nirvana.community.domain.post.stats.service.PostStatsReader;
 import com.nirvana.community.domain.post.stats.service.PostViewCounter;
 import com.nirvana.community.global.auth.AccountType;
 import com.nirvana.community.global.auth.Requester;
+import com.nirvana.community.global.member.OperatorPermissionChecker;
 import com.nirvana.community.global.author.AuthorNameProvider;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
@@ -68,13 +69,16 @@ class PostServiceMediaTest {
 	private PostViewCounter postViewCounter;
 	@Mock
 	private PostLikeService postLikeService;
+	@Mock
+	private OperatorPermissionChecker operatorPermissionChecker;
 
 	private PostService postService;
 
 	@BeforeEach
 	void setUp() {
 		postService = new PostService(new PostContentSanitizer(CDN_BASE_URL), authorNameProvider, mediaClient,
-			postWriter, postQueryService, boardReader, postStatsReader, postViewCounter, postLikeService);
+			postWriter, postQueryService, boardReader, postStatsReader, postViewCounter, postLikeService,
+			operatorPermissionChecker);
 	}
 
 	@Test
