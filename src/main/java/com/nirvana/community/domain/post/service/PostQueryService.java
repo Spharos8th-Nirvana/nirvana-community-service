@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.nirvana.community.domain.board.entity.BoardType;
+import com.nirvana.community.domain.board.entity.TempleBoard;
 import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.board.entity.BoardCategory;
@@ -56,23 +57,41 @@ public class PostQueryService {
 	private final BoardPermissionChecker boardPermissionChecker;
 
 	// 다건 조회: 게시판 글 목록 한 페이지를 읽는다. 게시판 확인 → 열람 권한 확인 → 카테고리 확인 → 조회.
-	// 공개 상태이고 숨김·삭제되지 않은 글만 준다. REVIEW 게시판도 막지 않는다. (COM-PST-20, COM-BRD-01, 4.5)
+	// 공개 상태이고 숨김·삭제되지 않은 플랫폼 글만 준다(사찰 탭 글은 빠진다). REVIEW 게시판도 막지 않는다. (COM-PST-20, COM-BRD-01, 4.5)
 	// keyword를 주면 제목에 그 글자가 들어 있는 글만 준다. null이면 거르지 않는다. (이슈 #47)
 	// sort가 LIKES면 좋아요순, 그 밖에는 최신순이다. (이슈 #54)
 	public Page<PostSummaryRow> listVisiblePosts(String boardCode, @Nullable Requester requester,
 		@Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort, Pageable pageable) {
 		BoardType boardType = boardReader.getActiveBoardType(boardCode);
 		boardPermissionChecker.validateReadable(boardType.getId(), requester);
+		return findVisibleSummaries(boardType, null, categoryUuid, keyword, sort, pageable);
+	}
+
+	// 다건 조회: 사찰 탭 글 목록 한 페이지를 읽는다. 게시판 확인 → 열람 권한 확인 → 탭 확인(꺼지거나 삭제된 탭은 404) → 조회.
+	// 거르는 조건·정렬·검색은 게시판 목록과 같고, 그 탭의 글만 준다. (COM-PST-20, COM-BRD-34)
+	public Page<PostSummaryRow> listVisibleTemplePosts(UUID templeUuid, String boardCode,
+		@Nullable Requester requester, @Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort,
+		Pageable pageable) {
+		BoardType boardType = boardReader.getActiveBoardType(boardCode);
+		boardPermissionChecker.validateReadable(boardType.getId(), requester);
+		TempleBoard templeBoard = boardReader.getOpenTempleBoard(templeUuid, boardType);
+		return findVisibleSummaries(boardType, templeBoard.getId(), categoryUuid, keyword, sort, pageable);
+	}
+
+	// templeBoardId가 null이면 플랫폼 글만 읽는다. sort가 LIKES면 좋아요순, 그 밖에는 최신순이다.
+	private Page<PostSummaryRow> findVisibleSummaries(BoardType boardType, @Nullable Long templeBoardId,
+		@Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort, Pageable pageable) {
 		Long categoryId = resolveCategoryFilter(boardType, categoryUuid);
 		String keywordPattern = toContainsPattern(keyword);
 		if (sort == PostSort.LIKES) {
 			// 정렬은 쿼리에 고정돼 있어 page, size만 넘긴다.
 			PageRequest pageOnly = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-			return postRepository.findVisibleSummariesOrderByLikes(boardType.getId(), categoryId, keywordPattern,
-				pageOnly);
+			return postRepository.findVisibleSummariesOrderByLikes(boardType.getId(), templeBoardId, categoryId,
+				keywordPattern, pageOnly);
 		}
 		PageRequest latestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), LATEST_FIRST);
-		return postRepository.findVisibleSummaries(boardType.getId(), categoryId, keywordPattern, latestFirst);
+		return postRepository.findVisibleSummaries(boardType.getId(), templeBoardId, categoryId, keywordPattern,
+			latestFirst);
 	}
 
 	// 다건 조회: 내가 쓴 글 목록 한 페이지를 읽는다. 임시저장·예약·공개·숨김 글을 모두 주고 삭제한 글만 뺀다. (COM-PST-25, 4.5)

@@ -120,8 +120,19 @@ public class PostService {
 	// 카테고리는 지우지 않고 보관만 하므로(COM-BRD-22) 트랜잭션 밖에서 따로 읽어도 이름을 못 찾을 일이 없다.
 	public PageResponse<PostSummaryResponse> listPosts(String boardCode, @Nullable Requester requester,
 		@Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort, Pageable pageable) {
-		Page<PostSummaryRow> posts = postQueryService.listVisiblePosts(boardCode, requester, categoryUuid, keyword,
-			sort, pageable);
+		return toSummaryPage(postQueryService.listVisiblePosts(boardCode, requester, categoryUuid, keyword, sort,
+			pageable));
+	}
+
+	// 다건 조회: 사찰 탭 글 목록. 게시판 목록과 같은 순서·응답이고 그 탭의 글만 준다. (COM-PST-20, COM-BRD-34)
+	public PageResponse<PostSummaryResponse> listTemplePosts(UUID templeUuid, String boardCode,
+		@Nullable Requester requester, @Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort,
+		Pageable pageable) {
+		return toSummaryPage(postQueryService.listVisibleTemplePosts(templeUuid, boardCode, requester, categoryUuid,
+			keyword, sort, pageable));
+	}
+
+	private PageResponse<PostSummaryResponse> toSummaryPage(Page<PostSummaryRow> posts) {
 		Map<Long, BoardCategory> categories = boardReader.findCategoriesByIds(categoryIdsOf(posts.getContent()));
 		Map<UUID, PostCounts> counts = postStatsReader.getCountsByPostUuids(postUuidsOf(posts.getContent()));
 		return PageResponse.from(posts.map(post ->
