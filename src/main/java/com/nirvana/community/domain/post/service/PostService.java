@@ -86,26 +86,30 @@ public class PostService {
 	}
 
 	// 본문 정제 → 이미지 개수·대표 이미지 확인 → (트랜잭션) 수정할 수 있는 글인지 확인·기존 연결 읽기
-	// → 새 이미지만 미디어 확인 → (트랜잭션) 확인과 수정·연결 맞추기.
-	// (COM-PST-08, COM-PST-04, COM-PST-31, COM-PST-32, MED-GET-05)
+	// → 사찰 글이면 noticeManage 확인 → 새 이미지만 미디어 확인 → (트랜잭션) 확인과 수정·연결 맞추기.
+	// (COM-BRD-03, COM-PST-08, COM-PST-04, COM-PST-31, COM-PST-32, MED-GET-05)
 	public UpdatePostResponse update(Requester requester, UUID postUuid, UpdatePostRequest request) {
 		String content = postContentSanitizer.sanitize(request.content());
 		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
-		List<UUID> newMediaUuids = images.addedTo(postQueryService.findAttachedMediaUuidsForUpdate(postUuid, requester));
+		List<UUID> attachedMediaUuids = postQueryService.findAttachedMediaUuidsForUpdate(postUuid, requester);
+		validateTempleManageable(requester, postUuid);
+		List<UUID> newMediaUuids = images.addedTo(attachedMediaUuids);
 		validateAttachable(requester, newMediaUuids);
 		Post post = postWriter.update(postUuid, requester, request.title(), content, request.categoryUuid(),
 			images, newMediaUuids);
 		return UpdatePostResponse.from(post);
 	}
 
-	// (트랜잭션) 확인과 공개. 응답은 수정과 같이 식별자·제목·상태만 준다. (COM-PST-05, COM-PST-12)
+	// 사찰 글이면 noticeManage 확인 → (트랜잭션) 확인과 공개. 응답은 수정과 같이 식별자·제목·상태만 준다. (COM-PST-05, COM-PST-12)
 	public UpdatePostResponse publish(Requester requester, UUID postUuid) {
+		validateTempleManageable(requester, postUuid);
 		Post post = postWriter.publish(postUuid, requester);
 		return UpdatePostResponse.from(post);
 	}
 
-	// (트랜잭션) 확인과 삭제 표시, 붙어 있던 이미지의 MediaDetached 기록. (COM-PST-09, COM-PST-15, MED-INT-02)
+	// 사찰 글이면 noticeManage 확인 → (트랜잭션) 확인과 삭제 표시, MediaDetached 기록. (COM-PST-09, COM-PST-15, MED-INT-02)
 	public void delete(Requester requester, UUID postUuid) {
+		validateTempleManageable(requester, postUuid);
 		postWriter.delete(postUuid, requester);
 	}
 
@@ -174,6 +178,14 @@ public class PostService {
 			.toList();
 		if (!rejected.isEmpty()) {
 			throw new BusinessException(ErrorCode.MEDIA_NOT_ATTACHABLE, rejected);
+		}
+	}
+
+	// 사찰 글을 바꾸려면 작성자여도 그 사찰 noticeManage(ADMIN은 통과)가 있어야 한다. 원격 확인이라 트랜잭션 밖에서 한다. (COM-BRD-03)
+	private void validateTempleManageable(Requester requester, UUID postUuid) {
+		UUID templeUuid = postQueryService.findTempleUuidOf(postUuid, requester);
+		if (templeUuid != null) {
+			operatorPermissionChecker.validateNoticeManageable(requester, templeUuid);
 		}
 	}
 

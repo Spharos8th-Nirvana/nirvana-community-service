@@ -92,6 +92,17 @@ public class PostQueryService {
 		return postMediaRepository.findMediaUuidsByPostUuid(postUuid);
 	}
 
+	// 단건 조회: 사찰 글이면 그 사찰 UUID, 플랫폼 글이면 null. 수정·공개·삭제 전 noticeManage 확인에서 쓴다. (COM-BRD-03)
+	public @Nullable UUID findTempleUuidOf(UUID postUuid, Requester requester) {
+		Post post = postRepository.findByUuid(postUuid)
+			.filter(found -> found.isVisibleTo(requester))
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+		if (!post.isTemplePost()) {
+			return null;
+		}
+		return boardReader.getTempleBoardById(post.getTempleBoardId()).getTempleUuid();
+	}
+
 	// 단건 조회: 좋아요·취소에서 대상 글을 읽는다. like 도메인은 PostRepository 대신 이 메서드를 쓴다.
 	// 글 조회(없는 글·남의 임시저장·예약 글은 404) → 게시판 확인 → 열람 권한 확인 → 좋아요를 쓰는 게시판인지(400)
 	// → 좋아요할 수 있는 글인지(내 임시저장·예약 글, 숨김·삭제 글은 409). 권한을 먼저 봐서 못 보는 사람에게 글 상태가 새지 않게 한다.
@@ -133,7 +144,8 @@ public class PostQueryService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 	}
 
-	// 단건 조회: 게시글 상세. 글 조회(없는 글·남의 임시저장·예약 글은 404) → 게시판 확인 → 열람 권한 확인 → 카테고리.
+	// 단건 조회: 게시글 상세. 글 조회(없는 글·남의 임시저장·예약 글은 404) → 게시판 확인 → 열람 권한 확인
+	// → 사찰 글이면 탭이 열려 있는지(꺼지거나 삭제된 탭은 404) → 카테고리.
 	// 숨김·삭제 글도 여기서는 돌려준다. 본문을 보여 줄지는 PostService가 Post에 물어 정한다. (COM-PST-23, COM-BRD-01, 4.5)
 	public PostDetailRow getVisiblePost(UUID postUuid, @Nullable Requester requester) {
 		Post post = postRepository.findByUuid(postUuid)
@@ -141,6 +153,9 @@ public class PostQueryService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 		BoardType boardType = boardReader.getActiveBoardTypeById(post.getTypeId());
 		boardPermissionChecker.validateReadable(boardType.getId(), requester);
+		if (post.isTemplePost()) {
+			boardReader.getOpenTempleBoardById(post.getTempleBoardId());
+		}
 		return new PostDetailRow(post, boardType.getCode(), findCategoryOf(post));
 	}
 

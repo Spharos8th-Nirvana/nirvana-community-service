@@ -97,7 +97,7 @@ public class PostWriter {
 		return saved;
 	}
 
-	// 글 잠금·조회(없는 글·남의 임시저장·예약 글은 404) → 작성자·삭제 여부 확인 → 게시판 확인 → 작성 권한 확인
+	// 글 잠금·조회(없는 글·남의 임시저장·예약 글은 404) → 작성자·삭제 여부 확인 → 게시판 확인 → 작성 권한(사찰 글은 탭) 확인
 	// → 카테고리 잠금·확인 → 수정 → 새 이미지 허용 확인·이미지 연결 맞추기. (COM-PST-08, COM-PST-15, COM-BRD-04, COM-PST-31)
 	// checkedMediaUuids는 트랜잭션 전에 미디어 확인을 통과한 새 이미지다.
 	@Transactional
@@ -106,7 +106,7 @@ public class PostWriter {
 		Post post = getVisiblePostWithWriteLock(postUuid, editor);
 		post.validateUpdatableBy(editor);
 		BoardType boardType = boardReader.getActiveBoardTypeById(post.getTypeId());
-		boardPermissionChecker.validateWritable(boardType.getId(), editor);
+		validateWritableIn(boardType, post, editor);
 		Long categoryId = resolveCategoryId(boardType, categoryUuid);
 
 		post.update(editor, title, content, categoryId, images.thumbnailMediaUuid(), images.thumbnailUrl());
@@ -121,7 +121,7 @@ public class PostWriter {
 		Post post = getVisiblePost(postUuid, editor);
 		post.validateUpdatableBy(editor);
 		BoardType boardType = boardReader.getActiveBoardTypeById(post.getTypeId());
-		boardPermissionChecker.validateWritable(boardType.getId(), editor);
+		validateWritableIn(boardType, post, editor);
 
 		post.publish(editor, publishedNow());
 		return post;
@@ -150,6 +150,16 @@ public class PostWriter {
 		return postRepository.findByUuidWithWriteLock(postUuid)
 			.filter(post -> post.isVisibleTo(requester))
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+	}
+
+	// 플랫폼 글은 게시판 작성 권한(COM-BRD-01)을, 사찰 글은 탭이 켜져 있는지를 본다.
+	// 사찰 글의 권한은 PostService가 트랜잭션 전에 noticeManage로 확인했다. (COM-BRD-03, COM-PST-03)
+	private void validateWritableIn(BoardType boardType, Post post, Requester editor) {
+		if (post.isTemplePost()) {
+			boardReader.getTempleBoardById(post.getTempleBoardId()).validateWritable();
+			return;
+		}
+		boardPermissionChecker.validateWritable(boardType.getId(), editor);
 	}
 
 	// 이미지 첨부가 꺼진 게시판의 글에는 이미지를 넣지 못한다. (COM-PST-30)
