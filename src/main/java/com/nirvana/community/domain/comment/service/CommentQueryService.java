@@ -1,7 +1,10 @@
 package com.nirvana.community.domain.comment.service;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -55,6 +58,12 @@ public class CommentQueryService {
 		}
 		Page<Comment> roots = findRoots(post.getId(), requester, oldestFirst);
 		return new CommentPageRows(roots, findRepliesOf(roots.getContent()));
+	}
+
+	// 다건 조회: 댓글 id 여러 개의 UUID를 한 번에 읽는다. 보정 배치에서 쓴다. 댓글 상태는 보지 않는다. (COM-LIK-03)
+	public Map<Long, UUID> findCommentUuidsByIds(Collection<Long> commentIds) {
+		return commentRepository.findAllById(commentIds).stream()
+			.collect(Collectors.toMap(Comment::getId, Comment::getUuid));
 	}
 
 	// 다건 조회: 원댓글 한 페이지. 회원이면 자기가 쓴 원댓글을 먼저, 비회원이면 작성순으로 읽는다. (COM-CMT-03)

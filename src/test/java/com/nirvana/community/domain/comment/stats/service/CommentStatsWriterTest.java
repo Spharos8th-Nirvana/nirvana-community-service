@@ -55,6 +55,22 @@ class CommentStatsWriterTest {
 		assertThat(commentStatsWriter.increaseLikeCount(UUID.randomUUID())).isEqualTo(OptionalLong.empty());
 	}
 
+	@Test
+	void 보정_차이를_더하면_true를_준다() {
+		UUID commentUuid = UUID.randomUUID();
+		givenChanged(new CommentStats(commentUuid.toString(), 3, null));
+
+		assertThat(commentStatsWriter.addLikeCount(commentUuid, 5L)).isTrue();
+	}
+
+	@Test
+	void 보정_중_MongoDB_오류면_false를_준다() {
+		given(mongoTemplate.findAndModify(any(Query.class), any(Update.class), any(FindAndModifyOptions.class),
+			eq(CommentStats.class))).willThrow(new DataAccessResourceFailureException("down"));
+
+		assertThat(commentStatsWriter.addLikeCount(UUID.randomUUID(), -2L)).isFalse();
+	}
+
 	private void givenChanged(CommentStats changed) {
 		given(mongoTemplate.findAndModify(any(Query.class), any(Update.class), any(FindAndModifyOptions.class),
 			eq(CommentStats.class))).willReturn(changed);

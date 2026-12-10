@@ -1,10 +1,14 @@
 package com.nirvana.community.domain.like.service;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
@@ -15,6 +19,7 @@ import org.springframework.stereotype.Service;
 import com.nirvana.community.domain.comment.entity.Comment;
 import com.nirvana.community.domain.comment.service.CommentQueryService;
 import com.nirvana.community.domain.comment.stats.service.CommentStatsWriter;
+import com.nirvana.community.domain.like.dto.CommentLikeCountRow;
 import com.nirvana.community.domain.like.dto.CommentLikeResponse;
 import com.nirvana.community.domain.like.repository.CommentLikeRepository;
 import com.nirvana.community.global.auth.AccountType;
@@ -59,6 +64,17 @@ public class CommentLikeService {
 			return Set.of();
 		}
 		return new HashSet<>(commentLikeRepository.findLikedCommentIds(requester.accountUuid(), commentIds));
+	}
+
+	// 다건 조회: since 뒤에 좋아요가 바뀐 댓글의 id. 보정 배치가 대상 댓글을 고를 때 쓴다. (COM-LIK-03)
+	public List<Long> listCommentIdsChangedSince(LocalDateTime since) {
+		return commentLikeRepository.findCommentIdsChangedSince(since);
+	}
+
+	// 다건 조회: 댓글 여러 개의 켜진 좋아요 수를 한 번에 센다. 좋아요가 없는 댓글은 결과에 없다. (COM-LIK-05)
+	public Map<Long, Long> countLikesByCommentIds(Collection<Long> commentIds) {
+		return commentLikeRepository.countLikedByCommentIds(commentIds).stream()
+			.collect(Collectors.toMap(CommentLikeCountRow::commentId, CommentLikeCountRow::likeCount));
 	}
 
 	// 같은 회원의 동시 첫 요청에서 늦은 쪽의 UNIQUE 위반은 "이미 누른 상태"로 본다. (COM-LIK-04, COM-NFR-03)
