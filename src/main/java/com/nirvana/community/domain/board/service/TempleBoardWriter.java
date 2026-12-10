@@ -64,7 +64,9 @@ public class TempleBoardWriter {
 	// 글이 하나도 없을 때만 삭제한다. 행은 남겨 같은 종류를 다시 만들 때 복구한다. (COM-BRD-32)
 	@Transactional
 	public void delete(UUID templeUuid, String boardCode, UUID requesterUuid) {
-		TempleBoard templeBoard = getTempleBoard(templeUuid, getBoardType(boardCode));
+		TempleBoard templeBoard = templeBoardRepository.findUndeletedWithWriteLock(templeUuid,
+				getBoardType(boardCode).getId())
+			.orElseThrow(() -> new BusinessException(ErrorCode.TEMPLE_BOARD_NOT_FOUND));
 		if (postQueryService.existsPostInTempleBoard(templeBoard.getId())) {
 			throw new BusinessException(ErrorCode.TEMPLE_BOARD_HAS_POSTS);
 		}

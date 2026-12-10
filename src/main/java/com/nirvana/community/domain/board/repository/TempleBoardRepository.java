@@ -32,4 +32,10 @@ public interface TempleBoardRepository extends JpaRepository<TempleBoard, Long> 
 	@Query("select t from TempleBoard t where t.templeUuid = :templeUuid and t.typeId = :typeId")
 	Optional<TempleBoard> findByTempleUuidAndTypeIdWithShareLock(@Param("templeUuid") UUID templeUuid,
 		@Param("typeId") Long typeId);
+
+	// 단건 조회: 탭 삭제에서 쓴다. 글이 없는지 보는 사이 새 글이 써지지 않게 쓰기 잠금을 건다. (COM-BRD-32)
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select t from TempleBoard t where t.templeUuid = :templeUuid and t.typeId = :typeId and t.deleted = false")
+	Optional<TempleBoard> findUndeletedWithWriteLock(@Param("templeUuid") UUID templeUuid,
+		@Param("typeId") Long typeId);
 }
