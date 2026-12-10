@@ -139,16 +139,16 @@ public class PostWriter {
 		postPinRemover.removeByPostId(post.getId());
 	}
 
-	// 요청자에게 글이 있는 것으로 보이지 않으면 없는 글로 본다. (4.5)
+	// 수정·공개·삭제 대상으로 찾을 수 없으면 없는 글로 본다. (4.5, 사찰 글은 COM-BRD-03)
 	private Post getVisiblePost(UUID postUuid, Requester requester) {
 		return postRepository.findByUuid(postUuid)
-			.filter(post -> post.isVisibleTo(requester))
+			.filter(post -> post.isEditableTargetFor(requester))
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 	}
 
 	private Post getVisiblePostWithWriteLock(UUID postUuid, Requester requester) {
 		return postRepository.findByUuidWithWriteLock(postUuid)
-			.filter(post -> post.isVisibleTo(requester))
+			.filter(post -> post.isEditableTargetFor(requester))
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 	}
 

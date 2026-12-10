@@ -138,8 +138,52 @@ class PostWriterTemplePostTest {
 	}
 
 	@Test
-	void 같은_사찰_운영자라도_작성자가_아니면_수정은_403_삭제도_403() {
+	void 사찰_글은_작성자가_아닌_운영자도_수정하고_삭제한다() {
+		BoardType notice = board();
 		Post post = templePost();
+		Requester otherOperator = new Requester(UUID.randomUUID(), AccountType.OPERATOR);
+		given(postRepository.findByUuidWithWriteLock(post.getUuid())).willReturn(Optional.of(post));
+		given(boardReader.getActiveBoardTypeById(NOTICE_ID)).willReturn(notice);
+		given(boardReader.getTempleBoardById(TEMPLE_BOARD_ID)).willReturn(tab(notice, true));
+
+		postWriter.update(post.getUuid(), otherOperator, "새 제목", "<p>글</p>", null, NO_IMAGES, List.of());
+		postWriter.delete(post.getUuid(), otherOperator);
+
+		assertThat(post.getTitle()).isEqualTo("새 제목");
+		assertThat(post.isDeleted()).isTrue();
+	}
+
+	@Test
+	void 사찰_글은_남의_임시저장_글도_운영자가_공개한다() {
+		BoardType notice = board();
+		Post draft = Post.createInTempleBoard(NOTICE_ID, TEMPLE_BOARD_ID, null, OPERATOR, "사찰 운영자", "공지",
+			"<p>글</p>", null, null, PostStatus.DRAFT, LocalDateTime.now());
+		Requester otherOperator = new Requester(UUID.randomUUID(), AccountType.OPERATOR);
+		given(postRepository.findByUuid(draft.getUuid())).willReturn(Optional.of(draft));
+		given(boardReader.getActiveBoardTypeById(NOTICE_ID)).willReturn(notice);
+		given(boardReader.getTempleBoardById(TEMPLE_BOARD_ID)).willReturn(tab(notice, true));
+
+		postWriter.publish(draft.getUuid(), otherOperator);
+
+		assertThat(draft.getStatus()).isEqualTo(PostStatus.PUBLISHED);
+	}
+
+	@Test
+	void 사찰_글이라도_USER는_수정_삭제가_403() {
+		Post post = templePost();
+		Requester user = new Requester(UUID.randomUUID(), AccountType.USER);
+		given(postRepository.findByUuidWithWriteLock(post.getUuid())).willReturn(Optional.of(post));
+
+		expectError(() -> postWriter.update(post.getUuid(), user, "새 제목", "<p>글</p>", null, NO_IMAGES, List.of()),
+			ErrorCode.FORBIDDEN);
+		expectError(() -> postWriter.delete(post.getUuid(), user), ErrorCode.FORBIDDEN);
+		assertThat(post.isDeleted()).isFalse();
+	}
+
+	@Test
+	void 플랫폼_글은_작성자가_아닌_운영자가_수정_삭제하면_403() {
+		Post post = Post.create(NOTICE_ID, null, OPERATOR, "사찰 운영자", "공지", "<p>글</p>", null, null,
+			LocalDateTime.now());
 		Requester otherOperator = new Requester(UUID.randomUUID(), AccountType.OPERATOR);
 		given(postRepository.findByUuidWithWriteLock(post.getUuid())).willReturn(Optional.of(post));
 

@@ -105,7 +105,7 @@ public class PostQueryService {
 	// 수정할 수 없는 글(없는 글·남의 임시저장 404, 남의 글 403, 삭제된 글 409)은 미디어를 부르기 전에 여기서 거른다.
 	public List<UUID> findAttachedMediaUuidsForUpdate(UUID postUuid, Requester editor) {
 		Post post = postRepository.findByUuid(postUuid)
-			.filter(found -> found.isVisibleTo(editor))
+			.filter(found -> found.isEditableTargetFor(editor))
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 		post.validateUpdatableBy(editor);
 		return postMediaRepository.findMediaUuidsByPostUuid(postUuid);
@@ -114,7 +114,7 @@ public class PostQueryService {
 	// 단건 조회: 사찰 글이면 그 사찰 UUID, 플랫폼 글이면 null. 수정·공개·삭제 전 noticeManage 확인에서 쓴다. (COM-BRD-03)
 	public @Nullable UUID findTempleUuidOf(UUID postUuid, Requester requester) {
 		Post post = postRepository.findByUuid(postUuid)
-			.filter(found -> found.isVisibleTo(requester))
+			.filter(found -> found.isEditableTargetFor(requester))
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 		if (!post.isTemplePost()) {
 			return null;

@@ -192,7 +192,7 @@ public class PostService {
 		}
 	}
 
-	// 사찰 글을 바꾸려면 작성자여도 그 사찰 noticeManage(ADMIN은 통과)가 있어야 한다. 원격 확인이라 트랜잭션 밖에서 한다. (COM-BRD-03)
+	// 사찰 글은 noticeManage로 판단(사용자 결정 12/10, COM-BRD-03). 작성자가 아니어도 되고, 원격 확인이라 트랜잭션 밖에서 한다.
 	private void validateTempleManageable(Requester requester, UUID postUuid) {
 		UUID templeUuid = postQueryService.findTempleUuidOf(postUuid, requester);
 		if (templeUuid != null) {

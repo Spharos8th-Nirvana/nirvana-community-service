@@ -87,7 +87,7 @@ public interface PostControllerDocs {
 		description = "작성자 본인만 수정한다(ADMIN도 403). 제목·본문·카테고리를 모두 보내며 규칙은 작성과 같다. 삭제된 글은 409. "
 			+ "본문에서 뺀 이미지는 연결을 끊고, 새로 넣은 이미지만 미디어 서비스에 확인한다. "
 			+ "thumbnailMediaUuid를 보내지 않으면 대표 이미지를 비운다. "
-			+ "사찰 글은 작성자에게 그 사찰 noticeManage도 있어야 하고(없으면 403, Member 장애 503) 꺼진 탭이면 409다. "
+			+ "사찰 글은 작성자가 아니어도 그 사찰 noticeManage(OPERATOR) 또는 ADMIN이면 수정하고(없으면 403, Member 장애 503) 꺼진 탭이면 409다. "
 			+ "(COM-BRD-03, COM-PST-08, COM-PST-15, COM-PST-31, COM-PST-32)")
 	ApiResponse<UpdatePostResponse> update(
 		UUID postUuid,
@@ -97,7 +97,7 @@ public interface PostControllerDocs {
 	@Operation(
 		summary = "임시저장 글 공개",
 		description = "내 임시저장 글을 지금 공개한다. 작성자 본인만 할 수 있다. 이미 공개된 글과 삭제된 글은 409. "
-			+ "사찰 글의 권한·탭 규칙은 수정과 같다. "
+			+ "사찰 글은 작성자가 아니어도 되고 권한·탭 규칙은 수정과 같다. "
 			+ "(COM-PST-05, COM-PST-12)")
 	ApiResponse<UpdatePostResponse> publish(
 		UUID postUuid,
@@ -106,7 +106,7 @@ public interface PostControllerDocs {
 	@Operation(
 		summary = "게시글 삭제",
 		description = "작성자 본인과 ADMIN만 삭제한다. 삭제 표시만 하며 다시 요청해도 204다. "
-			+ "사찰 글은 작성자에게 그 사찰 noticeManage도 있어야 한다(없으면 403, Member 장애 503). "
+			+ "사찰 글은 작성자가 아니어도 그 사찰 noticeManage(OPERATOR) 또는 ADMIN이면 삭제한다(없으면 403, Member 장애 503). "
 			+ "(COM-PST-09, COM-PST-15, COM-BRD-03)")
 	ResponseEntity<Void> delete(
 		UUID postUuid,
