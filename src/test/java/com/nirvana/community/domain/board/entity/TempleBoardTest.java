@@ -88,6 +88,36 @@ class TempleBoardTest {
 		assertThat(templeBoard.getName()).isEqualTo("해인사 소식");
 	}
 
+	@Test
+	void 켜진_탭에는_글을_쓸_수_있고_사용자에게_보인다() {
+		TempleBoard templeBoard = notice();
+
+		templeBoard.validateWritable();
+		assertThat(templeBoard.isOpen()).isTrue();
+	}
+
+	@Test
+	void 꺼진_탭은_쓰기가_409이고_사용자에게_보이지_않는다() {
+		TempleBoard templeBoard = notice();
+		templeBoard.deactivate(OPERATOR_UUID);
+
+		assertThatThrownBy(templeBoard::validateWritable)
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode").isEqualTo(ErrorCode.TEMPLE_BOARD_INACTIVE);
+		assertThat(templeBoard.isOpen()).isFalse();
+	}
+
+	@Test
+	void 삭제된_탭은_쓰기가_404다() {
+		TempleBoard templeBoard = notice();
+		templeBoard.delete(OPERATOR_UUID);
+
+		assertThatThrownBy(templeBoard::validateWritable)
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode").isEqualTo(ErrorCode.TEMPLE_BOARD_NOT_FOUND);
+		assertThat(templeBoard.isOpen()).isFalse();
+	}
+
 	private TempleBoard notice() {
 		return TempleBoard.create(boardType("NOTICE", 2L), TEMPLE_UUID, "해인사 소식", OPERATOR_UUID);
 	}
