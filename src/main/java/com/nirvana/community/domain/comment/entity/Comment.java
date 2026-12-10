@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.comment.entity;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.hibernate.annotations.DynamicUpdate;
@@ -163,6 +165,28 @@ public class Comment extends BaseTimeEntity {
 		return requester != null
 			&& authorUuid.equals(requester.accountUuid())
 			&& authorType == requester.accountType();
+	}
+
+	// 알림 받을 사람을 정한다. 답글이면 부모 댓글 작성자를 먼저 넣어 글 작성자와 같으면 COMMENT_REPLIED만 남긴다. (COM-INT-05)
+	public List<CommentRecipient> notificationRecipients(AccountType postAuthorType, UUID postAuthorUuid,
+		@Nullable Comment parent) {
+		List<CommentRecipient> recipients = new ArrayList<>();
+		if (parent != null) {
+			addRecipient(recipients, parent.authorType, parent.authorUuid, CommentRecipient.Reason.COMMENT_REPLIED);
+		}
+		addRecipient(recipients, postAuthorType, postAuthorUuid, CommentRecipient.Reason.POST_COMMENTED);
+		return List.copyOf(recipients);
+	}
+
+	// ADMIN(알림 대상 아님), 쓴 사람 본인, 이미 들어간 사람은 넣지 않는다.
+	private void addRecipient(List<CommentRecipient> recipients, AccountType type, UUID uuid,
+		CommentRecipient.Reason reason) {
+		boolean isSelf = authorType == type && authorUuid.equals(uuid);
+		if (type == AccountType.ADMIN || isSelf
+			|| recipients.stream().anyMatch(recipient -> recipient.isSameAccount(type, uuid))) {
+			return;
+		}
+		recipients.add(new CommentRecipient(type, uuid, reason));
 	}
 
 	private boolean isAdmin(@Nullable Requester requester) {

@@ -34,6 +34,7 @@ import org.springframework.kafka.support.SendResult;
 class OutboxEventDispatcherTest {
 
 	private static final String TOPIC = "nirvana.media.media-lifecycle";
+	private static final String COMMENT_TOPIC = "nirvana.community.comment-created";
 	private static final int PARTITION = 2;
 	private static final long OFFSET = 41L;
 
@@ -45,7 +46,7 @@ class OutboxEventDispatcherTest {
 
 	@BeforeEach
 	void setUp() {
-		dispatcher = new OutboxEventDispatcher(outboxEventRepository, kafkaTemplate, TOPIC);
+		dispatcher = new OutboxEventDispatcher(outboxEventRepository, kafkaTemplate, TOPIC, COMMENT_TOPIC);
 	}
 
 	@Test
@@ -72,6 +73,21 @@ class OutboxEventDispatcherTest {
 		dispatcher.dispatch();
 
 		verify(kafkaTemplate).send(TOPIC, "POST:" + event.getAggregateUuid(), "{\"eventType\":\"MediaDetached\"}");
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
+	}
+
+	@Test
+	void CommentCreated는_댓글_토픽으로_commentUuid를_키로_써서_보낸다() {
+		OutboxEvent event = OutboxEvent.pending(UUID.randomUUID(), "COMMENT", UUID.randomUUID(),
+			OutboxEventRecorder.COMMENT_CREATED, "{\"eventType\":\"CommentCreated\"}", LocalDateTime.now());
+		givenDue(event);
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		verify(kafkaTemplate).send(COMMENT_TOPIC, event.getAggregateUuid().toString(),
+			"{\"eventType\":\"CommentCreated\"}");
+		verify(kafkaTemplate, never()).send(eq(TOPIC), anyString(), anyString());
 		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
 	}
 

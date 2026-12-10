@@ -1,5 +1,6 @@
 package com.nirvana.community.domain.comment.service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,12 +12,14 @@ import com.nirvana.community.domain.board.entity.BoardType;
 import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.comment.entity.Comment;
+import com.nirvana.community.domain.comment.entity.CommentRecipient;
 import com.nirvana.community.domain.comment.repository.CommentRepository;
 import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.service.PostQueryService;
 import com.nirvana.community.global.auth.Requester;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
+import com.nirvana.community.global.outbox.OutboxEventRecorder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,9 +33,10 @@ public class CommentWriter {
 	private final PostQueryService postQueryService;
 	private final BoardReader boardReader;
 	private final BoardPermissionChecker boardPermissionChecker;
+	private final OutboxEventRecorder outboxEventRecorder;
 
-	// 글 확인(404, 409) → 게시판 확인(비활성 404) → 댓글 허용 확인 → 작성 권한 확인 → 원댓글 또는 답글 생성 → 저장.
-	// (COM-CMT-01, COM-CMT-02, COM-BRD-01)
+	// 글 확인(404, 409) → 게시판 확인(비활성 404) → 댓글 허용 확인 → 작성 권한 확인 → 원댓글 또는 답글 생성 → 저장 → 알림 이벤트 기록.
+	// (COM-CMT-01, COM-CMT-02, COM-BRD-01, COM-INT-05)
 	@Transactional
 	public Comment create(UUID postUuid, Requester author, String authorName, String content,
 		@Nullable UUID parentCommentUuid) {
@@ -43,10 +47,13 @@ public class CommentWriter {
 		}
 		boardPermissionChecker.validateWritable(boardType.getId(), author);
 
-		Comment comment = parentCommentUuid == null
+		Comment parent = parentCommentUuid == null ? null : getParent(parentCommentUuid);
+		Comment comment = parent == null
 			? Comment.create(post.getId(), author, authorName, content)
-			: getParent(parentCommentUuid).reply(post.getId(), author, authorName, content);
-		return commentRepository.save(comment);
+			: parent.reply(post.getId(), author, authorName, content);
+		Comment saved = commentRepository.save(comment);
+		recordCommentCreated(saved, post, boardType, parent);
+		return saved;
 	}
 
 	// 댓글을 잠그고 읽기 → 작성자·ADMIN 확인 → 삭제 표시. 이미 삭제된 댓글이면 바뀐 것 없이 같은 결과로 끝난다.
@@ -65,6 +72,17 @@ public class CommentWriter {
 	@Transactional
 	public int syncUserAuthorName(UUID authorUuid, String nickname) {
 		return commentRepository.updateUserAuthorName(authorUuid, nickname);
+	}
+
+	// 받는 사람이 있을 때만 댓글 저장과 같은 트랜잭션에 CommentCreated를 기록한다. 알림 발송 실패는 댓글 작성과 무관하다. (COM-INT-05)
+	private void recordCommentCreated(Comment comment, Post post, BoardType boardType, @Nullable Comment parent) {
+		List<CommentRecipient> recipients = comment.notificationRecipients(post.getAuthorType(),
+			post.getAuthorUuid(), parent);
+		if (recipients.isEmpty()) {
+			return;
+		}
+		outboxEventRecorder.recordCommentCreated(comment.getUuid(), post.getUuid(), boardType.getCode(),
+			parent == null ? null : parent.getUuid(), comment.getAuthorType(), comment.getAuthorUuid(), recipients);
 	}
 
 	// 없는 부모 댓글은 다른 글의 댓글과 같이 INVALID_PARENT_COMMENT(400)로 거절한다. 본문으로 받은 값이 잘못된 것이라서다.
