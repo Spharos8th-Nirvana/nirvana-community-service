@@ -171,6 +171,11 @@ public class PostQueryService {
 			.collect(Collectors.toMap(Post::getId, Post::getUuid));
 	}
 
+	// 단건 조회: 사찰 탭에 글이 하나라도 있는지 본다. 탭 삭제에서 쓴다. (COM-BRD-32)
+	public boolean existsPostInTempleBoard(Long templeBoardId) {
+		return postRepository.existsByTempleBoardId(templeBoardId);
+	}
+
 	// 다건 조회: 카테고리별 공개 글 수를 읽는다. 관리용 카테고리 목록에서 쓴다. 글이 없는 카테고리는 결과에 없다. (COM-BRD-33)
 	public Map<Long, Long> countVisiblePostsByCategoryIds(Collection<Long> categoryIds) {
 		if (categoryIds.isEmpty()) {

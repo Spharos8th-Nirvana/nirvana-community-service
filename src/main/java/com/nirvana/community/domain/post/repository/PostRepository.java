@@ -106,6 +106,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 		""")
 	List<CategoryPostCountRow> countVisibleByCategoryIds(@Param("categoryIds") Collection<Long> categoryIds);
 
+	// 단건 조회: 사찰 탭에 글이 하나라도 있는지 본다. 삭제·숨김·임시저장 글도 센다. 탭 삭제에서 쓴다. (COM-BRD-32)
+	boolean existsByTempleBoardId(Long templeBoardId);
+
 	// 회원(USER)이 쓴 글의 작성자 이름을 바꾼다. 화면의 수정 일시가 바뀌지 않게 updatedAt은 그대로 둔다. (COM-INT-01)
 	@Modifying
 	@Query("""
