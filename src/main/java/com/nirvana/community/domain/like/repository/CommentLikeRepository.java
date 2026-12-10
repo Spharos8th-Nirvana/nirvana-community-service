@@ -1,5 +1,6 @@
 package com.nirvana.community.domain.like.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.nirvana.community.domain.like.dto.CommentLikeCountRow;
 import com.nirvana.community.domain.like.entity.CommentLike;
 
 import jakarta.persistence.LockModeType;
@@ -36,4 +38,18 @@ public interface CommentLikeRepository extends JpaRepository<CommentLike, Long> 
 			and l.commentId in :commentIds
 		""")
 	List<Long> findLikedCommentIds(@Param("userUuid") UUID userUuid, @Param("commentIds") Collection<Long> commentIds);
+
+	// 다건 조회: since 뒤에 좋아요가 바뀐 댓글의 id. 보정 배치가 대상 댓글을 고를 때 쓴다. (COM-LIK-03)
+	@Query("select distinct l.commentId from CommentLike l where l.updatedAt > :since")
+	List<Long> findCommentIdsChangedSince(@Param("since") LocalDateTime since);
+
+	// 다건 조회: 댓글 여러 개의 켜진 좋아요 수를 한 번에 센다. 보정 배치에서 쓴다. 좋아요가 없는 댓글은 결과에 없다. (COM-LIK-05)
+	@Query("""
+		select new com.nirvana.community.domain.like.dto.CommentLikeCountRow(l.commentId, count(l))
+		from CommentLike l
+		where l.commentId in :commentIds
+			and l.liked = true
+		group by l.commentId
+		""")
+	List<CommentLikeCountRow> countLikedByCommentIds(@Param("commentIds") Collection<Long> commentIds);
 }

@@ -38,6 +38,11 @@ public class CommentStatsWriter {
 		return toLikeCount(changeLikeCount(commentUuid, -1));
 	}
 
+	// 보정 배치가 쓴다. 덮어쓰지 않고 더해서, 보정 사이에 도착한 +1, -1을 지우지 않는다. (COM-LIK-05)
+	public boolean addLikeCount(UUID commentUuid, long difference) {
+		return changeLikeCount(commentUuid, difference).isPresent();
+	}
+
 	// 조건 없이 더해 +1, -1의 도착 순서가 바뀌어도 합이 같게 한다. 문서가 없으면 만든다(upsert).
 	private Optional<CommentStats> changeLikeCount(UUID commentUuid, long delta) {
 		Query query = Query.query(Criteria.where(ID).is(commentUuid.toString()));
