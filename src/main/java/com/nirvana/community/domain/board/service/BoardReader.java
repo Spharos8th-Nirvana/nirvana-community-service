@@ -47,6 +47,14 @@ public class BoardReader {
 		return boardCategoryRepository.findByUuidWithShareLock(categoryUuid);
 	}
 
+	// 단건 조회: 상단 고정에서 글의 게시판을 배타 잠금을 걸고 읽는다. 비활성 게시판은 404다. (COM-PST-41, COM-NFR-03)
+	@Transactional(propagation = Propagation.MANDATORY)
+	public BoardType getActiveBoardTypeByIdWithWriteLock(Long boardTypeId) {
+		return boardTypeRepository.findByIdWithWriteLock(boardTypeId)
+			.filter(BoardType::isActive)
+			.orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
+	}
+
 	// 단건 조회: 게시글 목록에서 쓴다. 잠그지 않고 읽는다. 비활성 게시판은 없는 게시판과 같이 404로 본다. (COM-BRD-12)
 	public BoardType getActiveBoardType(String boardCode) {
 		return boardTypeRepository.findByCode(boardCode)

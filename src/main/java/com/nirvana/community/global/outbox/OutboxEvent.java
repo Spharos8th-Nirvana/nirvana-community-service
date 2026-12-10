@@ -2,6 +2,7 @@ package com.nirvana.community.global.outbox;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.UUID;
 
 import org.hibernate.annotations.JdbcTypeCode;
@@ -34,6 +35,8 @@ public class OutboxEvent extends BaseCreatedEntity {
 	// 실패하면 2^실패횟수 초 뒤에 다시 보내되 이 시간을 넘기지 않는다(2초, 4초, ... 256초, 300초).
 	static final Duration MAX_RETRY_DELAY = Duration.ofSeconds(300);
 	private static final int LAST_ERROR_MAX_LENGTH = 500;
+	private static final Set<String> MEDIA_EVENT_TYPES = Set.of(OutboxEventRecorder.MEDIA_ATTACHED,
+		OutboxEventRecorder.MEDIA_DETACHED);
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -91,9 +94,12 @@ public class OutboxEvent extends BaseCreatedEntity {
 		return new OutboxEvent(eventId, aggregateType, aggregateUuid, eventType, payload, now);
 	}
 
-	// Kafka 메시지 키. 같은 대상의 이벤트가 같은 파티션에서 순서대로 처리되게 한다. (MED-INT-02 ownerType:ownerUuid)
+	// Kafka 메시지 키. 미디어 이벤트만 ownerType:ownerUuid(MED-INT-02)이고 나머지는 대상 UUID 그대로다(K-09).
 	public String messageKey() {
-		return aggregateType + ":" + aggregateUuid;
+		if (MEDIA_EVENT_TYPES.contains(eventType)) {
+			return aggregateType + ":" + aggregateUuid;
+		}
+		return aggregateUuid.toString();
 	}
 
 	public void markPublished(LocalDateTime now) {

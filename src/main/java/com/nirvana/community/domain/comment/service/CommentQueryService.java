@@ -31,7 +31,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class CommentQueryService {
 
-	// 원댓글은 작성순, 같은 시각이면 먼저 쓴 것(id 작은 것) 먼저. 클라이언트의 sort는 받지 않는다. (COM-CMT-03)
+	// 비회원의 원댓글은 작성순, 같은 시각이면 먼저 쓴 것(id 작은 것) 먼저. 클라이언트의 sort는 받지 않는다. (COM-CMT-03)
 	private static final Sort OLDEST_FIRST = Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));
 
 	private final CommentRepository commentRepository;
@@ -56,7 +56,7 @@ public class CommentQueryService {
 		if (!post.isContentViewableBy(requester)) {
 			return new CommentPageRows(Page.empty(oldestFirst), List.of());
 		}
-		Page<Comment> roots = commentRepository.findRootsInList(post.getId(), oldestFirst);
+		Page<Comment> roots = findRoots(post.getId(), requester, oldestFirst);
 		return new CommentPageRows(roots, findRepliesOf(roots.getContent()));
 	}
 
@@ -64,6 +64,15 @@ public class CommentQueryService {
 	public Map<Long, UUID> findCommentUuidsByIds(Collection<Long> commentIds) {
 		return commentRepository.findAllById(commentIds).stream()
 			.collect(Collectors.toMap(Comment::getId, Comment::getUuid));
+	}
+
+	// 다건 조회: 원댓글 한 페이지. 회원이면 자기가 쓴 원댓글을 먼저, 비회원이면 작성순으로 읽는다. (COM-CMT-03)
+	private Page<Comment> findRoots(Long postId, @Nullable Requester requester, PageRequest oldestFirst) {
+		if (requester == null) {
+			return commentRepository.findRootsInList(postId, oldestFirst);
+		}
+		return commentRepository.findRootsInListWrittenByFirst(postId, requester.accountType(),
+			requester.accountUuid(), PageRequest.of(oldestFirst.getPageNumber(), oldestFirst.getPageSize()));
 	}
 
 	// 다건 조회: 원댓글 한 페이지의 답글을 한 번의 쿼리로 읽는다.
