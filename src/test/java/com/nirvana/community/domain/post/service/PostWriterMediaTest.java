@@ -32,6 +32,7 @@ import com.nirvana.community.domain.post.entity.Post;
 import com.nirvana.community.domain.post.entity.PostImages;
 import com.nirvana.community.domain.post.entity.PostMedia;
 import com.nirvana.community.domain.post.entity.PostStatus;
+import com.nirvana.community.domain.post.pin.service.PostPinRemover;
 import com.nirvana.community.domain.post.repository.PostMediaRepository;
 import com.nirvana.community.domain.post.repository.PostRepository;
 import com.nirvana.community.global.auth.AccountType;
@@ -62,6 +63,8 @@ class PostWriterMediaTest {
 	private BoardPermissionChecker boardPermissionChecker;
 	@Mock
 	private OutboxEventRecorder outboxEventRecorder;
+	@Mock
+	private PostPinRemover postPinRemover;
 	@InjectMocks
 	private PostWriter postWriter;
 

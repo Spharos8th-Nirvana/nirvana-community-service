@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.nirvana.community.domain.board.entity.BoardType;
@@ -99,6 +100,21 @@ public class PostQueryService {
 		Post post = postRepository.findByUuid(postUuid)
 			.filter(found -> found.isVisibleTo(requester))
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+		validateLikeable(post, requester);
+		return post;
+	}
+
+	// 단건 조회: 댓글 좋아요·취소에서 댓글이 달린 글을 id로 읽고 글 좋아요와 같은 기준으로 확인한다. (COM-LIK-03, COM-LIK-12)
+	public Post getLikeablePostById(Long postId, Requester requester) {
+		Post post = postRepository.findById(postId)
+			.filter(found -> found.isVisibleTo(requester))
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+		validateLikeable(post, requester);
+		return post;
+	}
+
+	// 게시판 확인 → 열람 권한 → 좋아요를 쓰는 게시판인지(400) → 좋아요할 수 있는 글인지(409).
+	private void validateLikeable(Post post, Requester requester) {
 		BoardType boardType = boardReader.getActiveBoardTypeById(post.getTypeId());
 		boardPermissionChecker.validateReadable(boardType.getId(), requester);
 		if (!boardType.isAllowLike()) {
@@ -107,7 +123,14 @@ public class PostQueryService {
 		if (!post.isLikeable()) {
 			throw new BusinessException(ErrorCode.POST_NOT_LIKEABLE);
 		}
-		return post;
+	}
+
+	// 단건 조회: 상단 고정·해제에서 글을 배타 잠금을 걸고 읽는다. 없는 글·남의 임시저장·예약 글은 404다. (COM-PST-40, COM-PST-43)
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Post getVisiblePostWithLock(UUID postUuid, Requester requester) {
+		return postRepository.findByUuidWithWriteLock(postUuid)
+			.filter(found -> found.isVisibleTo(requester))
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 	}
 
 	// 단건 조회: 게시글 상세. 글 조회(없는 글·남의 임시저장·예약 글은 404) → 게시판 확인 → 열람 권한 확인 → 카테고리.

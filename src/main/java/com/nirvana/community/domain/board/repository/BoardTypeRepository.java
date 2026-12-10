@@ -26,4 +26,9 @@ public interface BoardTypeRepository extends JpaRepository<BoardType, Long> {
 	@Lock(LockModeType.PESSIMISTIC_READ)
 	@Query("select b from BoardType b where b.code = :code")
 	Optional<BoardType> findByCodeWithShareLock(@Param("code") String code);
+
+	// 단건 조회: 상단 고정에서 쓴다. 배타 잠금(MySQL FOR UPDATE)으로 같은 게시판의 고정을 한 건씩 처리한다. (COM-PST-41, COM-NFR-03)
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select b from BoardType b where b.id = :id")
+	Optional<BoardType> findByIdWithWriteLock(@Param("id") Long id);
 }

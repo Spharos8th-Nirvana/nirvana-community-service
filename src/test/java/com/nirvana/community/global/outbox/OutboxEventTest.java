@@ -24,6 +24,15 @@ class OutboxEventTest {
 	}
 
 	@Test
+	void 미디어_이벤트가_아니면_키는_대상_UUID_그대로다() {
+		UUID commentUuid = UUID.randomUUID();
+		OutboxEvent event = OutboxEvent.pending(UUID.randomUUID(), "COMMENT", commentUuid,
+			OutboxEventRecorder.COMMENT_CREATED, "{}", NOW);
+
+		assertThat(event.messageKey()).isEqualTo(commentUuid.toString());
+	}
+
+	@Test
 	void 보내면_PUBLISHED와_보낸_시각을_남긴다() {
 		OutboxEvent event = pendingEvent();
 

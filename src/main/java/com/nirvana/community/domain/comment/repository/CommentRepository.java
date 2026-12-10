@@ -16,6 +16,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.nirvana.community.domain.comment.dto.PostCommentCountRow;
 import com.nirvana.community.domain.comment.entity.Comment;
+import com.nirvana.community.global.auth.AccountType;
 
 import jakarta.persistence.LockModeType;
 
@@ -48,6 +49,26 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 							or r.parentId in (select m.id from Comment m where m.parentId = c.id))))
 		""")
 	Page<Comment> findRootsInList(@Param("postId") Long postId, Pageable pageable);
+
+	// 다건 조회: 회원의 댓글 목록 원댓글 한 페이지. 조건은 findRootsInList와 같고, 요청자가 쓴 원댓글을 먼저 둔 뒤 작성순이다. (COM-CMT-03)
+	// 정렬을 DB에서 해야 페이지가 넘어가도 원댓글이 겹치거나 빠지지 않는다. Pageable의 정렬은 쓰지 않는다.
+	@Query("""
+		select c from Comment c
+		where c.postId = :postId
+			and c.depth = 0
+			and ((c.deleted = false and c.hidden = false)
+				or exists (
+					select r.id from Comment r
+					where r.postId = c.postId
+						and r.deleted = false
+						and r.hidden = false
+						and (r.parentId = c.id
+							or r.parentId in (select m.id from Comment m where m.parentId = c.id))))
+		order by case when c.authorType = :authorType and c.authorUuid = :authorUuid then 0 else 1 end,
+			c.createdAt asc, c.id asc
+		""")
+	Page<Comment> findRootsInListWrittenByFirst(@Param("postId") Long postId,
+		@Param("authorType") AccountType authorType, @Param("authorUuid") UUID authorUuid, Pageable pageable);
 
 	// 다건 조회: 댓글 목록에서 원댓글 한 페이지의 답글(깊이 1, 2)을 한 번의 쿼리로 읽는다. 원댓글마다 따로 읽지 않으려고 쓴다.
 	// 깊이 2 답글은 부모가 깊이 1이라 하위 쿼리로 깊이 1 댓글의 id를 모아 함께 읽는다. 삭제·숨김 답글도 읽는다. (COM-CMT-03, COM-CMT-06)

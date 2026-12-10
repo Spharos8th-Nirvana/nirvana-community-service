@@ -1,5 +1,7 @@
 package com.nirvana.community.domain.comment.entity;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.hibernate.annotations.DynamicUpdate;
@@ -141,6 +143,11 @@ public class Comment extends BaseTimeEntity {
 		return deleted || hidden;
 	}
 
+	// 좋아요를 누르거나 취소할 수 있는 댓글인지. 삭제·숨김 댓글은 안 된다. (COM-LIK-03, COM-LIK-12)
+	public boolean isLikeable() {
+		return !deleted && !hidden;
+	}
+
 	// 내용까지 볼 수 있는지. 규칙은 게시글(Post.isContentViewableBy)과 같다. (COM-CMT-06, 4.5)
 	// 삭제 댓글은 아무도 못 보고, 숨김 댓글은 ADMIN과 작성자 본인만 본다.
 	public boolean isContentViewableBy(@Nullable Requester requester) {
@@ -158,6 +165,28 @@ public class Comment extends BaseTimeEntity {
 		return requester != null
 			&& authorUuid.equals(requester.accountUuid())
 			&& authorType == requester.accountType();
+	}
+
+	// 알림 받을 사람을 정한다. 답글이면 부모 댓글 작성자를 먼저 넣어 글 작성자와 같으면 COMMENT_REPLIED만 남긴다. (COM-INT-05)
+	public List<CommentRecipient> notificationRecipients(AccountType postAuthorType, UUID postAuthorUuid,
+		@Nullable Comment parent) {
+		List<CommentRecipient> recipients = new ArrayList<>();
+		if (parent != null) {
+			addRecipient(recipients, parent.authorType, parent.authorUuid, CommentRecipient.Reason.COMMENT_REPLIED);
+		}
+		addRecipient(recipients, postAuthorType, postAuthorUuid, CommentRecipient.Reason.POST_COMMENTED);
+		return List.copyOf(recipients);
+	}
+
+	// ADMIN(알림 대상 아님), 쓴 사람 본인, 이미 들어간 사람은 넣지 않는다.
+	private void addRecipient(List<CommentRecipient> recipients, AccountType type, UUID uuid,
+		CommentRecipient.Reason reason) {
+		boolean isSelf = authorType == type && authorUuid.equals(uuid);
+		if (type == AccountType.ADMIN || isSelf
+			|| recipients.stream().anyMatch(recipient -> recipient.isSameAccount(type, uuid))) {
+			return;
+		}
+		recipients.add(new CommentRecipient(type, uuid, reason));
 	}
 
 	private boolean isAdmin(@Nullable Requester requester) {

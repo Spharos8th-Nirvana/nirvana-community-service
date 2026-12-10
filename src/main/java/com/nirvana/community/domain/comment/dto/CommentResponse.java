@@ -29,8 +29,9 @@ public record CommentResponse(
 	List<CommentResponse> replies
 ) {
 
-	// 댓글 좋아요(COM-LIK-03)가 아직 없어 likeCount는 0, likedByMe는 false다. 기능이 생기면 실제 값으로 바꾼다.
-	public static CommentResponse of(Comment comment, List<CommentResponse> replies, @Nullable Requester requester) {
+	// likeCount는 MongoDB commentStats 값(없으면 0), likedByMe는 요청자가 좋아요를 켜 두었는지다. (COM-LIK-03)
+	public static CommentResponse of(Comment comment, List<CommentResponse> replies, @Nullable Requester requester,
+		long likeCount, boolean likedByMe) {
 		return new CommentResponse(
 			comment.getUuid(),
 			comment.isContentViewableBy(requester) ? comment.getContent() : null,
@@ -42,8 +43,8 @@ public record CommentResponse(
 			comment.isDeleted(),
 			comment.isHidden(),
 			comment.isWrittenBy(requester),
-			0L,
-			false,
+			likeCount,
+			likedByMe,
 			replies);
 	}
 }
