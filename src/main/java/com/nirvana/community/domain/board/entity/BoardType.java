@@ -21,6 +21,9 @@ public class BoardType extends BaseTimeEntity {
 	// 리뷰 게시판 코드. 리뷰는 일반 글 작성으로 쓸 수 없다(COM-PST-11). 후기 목록도 이 게시판을 읽는다(COM-REV-06).
 	public static final String REVIEW_CODE = "REVIEW";
 
+	// 공지사항 게시판 코드. 지금은 이 종류만 사찰 탭으로 만들 수 있다(COM-BRD-31).
+	public static final String NOTICE_CODE = "NOTICE";
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -97,6 +100,11 @@ public class BoardType extends BaseTimeEntity {
 	// 리뷰 게시판인지 확인한다. 리뷰는 COM-REV-01로만 만든다. (COM-PST-11)
 	public boolean isReview() {
 		return REVIEW_CODE.equals(code);
+	}
+
+	// 공지사항 게시판인지 확인한다. (COM-BRD-31)
+	public boolean isNotice() {
+		return NOTICE_CODE.equals(code);
 	}
 
 	private void applyFeatures(BoardFeatures features) {

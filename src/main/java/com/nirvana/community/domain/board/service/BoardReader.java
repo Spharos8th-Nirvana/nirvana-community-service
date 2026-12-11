@@ -1,6 +1,7 @@
 package com.nirvana.community.domain.board.service;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,15 +13,19 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.nirvana.community.domain.board.entity.BoardCategory;
+import com.nirvana.community.domain.board.dto.ManagedTempleBoardResponse;
+import com.nirvana.community.domain.board.dto.TempleBoardResponse;
 import com.nirvana.community.domain.board.entity.BoardType;
+import com.nirvana.community.domain.board.entity.TempleBoard;
 import com.nirvana.community.domain.board.repository.BoardCategoryRepository;
 import com.nirvana.community.domain.board.repository.BoardTypeRepository;
+import com.nirvana.community.domain.board.repository.TempleBoardRepository;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
-// 다른 도메인(글 등)이 게시판·카테고리를 읽을 때 쓴다. 다른 도메인은 board의 Repository를 직접 부르지 않는다.
+// 게시판 도메인의 읽기. 다른 도메인(글 등)도 board의 Repository 대신 이 클래스를 쓴다.
 // 잠금 조회는 잠금이 트랜잭션이 끝날 때 풀리므로, 확인과 저장을 하는 바깥 트랜잭션 안에서만 부를 수 있게
 // 메서드마다 MANDATORY를 붙인다(트랜잭션 없이 부르면 바로 예외).
 // 잠금 없는 조회는 트랜잭션을 요구하지 않는다. 바깥 트랜잭션이 있으면 그 안에서, 없으면 Repository 기본 트랜잭션으로 읽는다.
@@ -30,6 +35,7 @@ public class BoardReader {
 
 	private final BoardTypeRepository boardTypeRepository;
 	private final BoardCategoryRepository boardCategoryRepository;
+	private final TempleBoardRepository templeBoardRepository;
 
 	// 단건 조회: 글 작성에서 쓴다. 게시판 행에 공유 잠금을 걸고 읽는다.
 	// 비활성 게시판은 새 글을 받지 않으므로 없는 게시판과 같이 404로 본다. (COM-BRD-12)
@@ -97,5 +103,29 @@ public class BoardReader {
 		}
 		return boardCategoryRepository.findAllById(categoryIds).stream()
 			.collect(Collectors.toMap(BoardCategory::getId, Function.identity()));
+	}
+
+	// 다건 조회: 사용자용 사찰 탭 목록. 켜진 탭 중 게시판 종류도 운영 중인 것만 준다. (COM-BRD-30)
+	public List<TempleBoardResponse> getActiveTempleBoards(UUID templeUuid) {
+		List<TempleBoard> templeBoards =
+			templeBoardRepository.findAllByTempleUuidAndActiveTrueAndDeletedFalseOrderByIdAsc(templeUuid);
+		Map<Long, BoardType> boardTypes = findBoardTypesByIds(typeIdsOf(templeBoards));
+		return templeBoards.stream()
+			.filter(templeBoard -> boardTypes.get(templeBoard.getTypeId()).isActive())
+			.map(templeBoard -> TempleBoardResponse.of(templeBoard, boardTypes.get(templeBoard.getTypeId())))
+			.toList();
+	}
+
+	// 다건 조회: 관리용 사찰 탭 목록. 꺼둔 탭까지 준다. 권한 확인은 부르는 쪽이 먼저 한다. (COM-BRD-33)
+	public List<ManagedTempleBoardResponse> getTempleBoards(UUID templeUuid) {
+		List<TempleBoard> templeBoards = templeBoardRepository.findAllByTempleUuidAndDeletedFalseOrderByIdAsc(templeUuid);
+		Map<Long, BoardType> boardTypes = findBoardTypesByIds(typeIdsOf(templeBoards));
+		return templeBoards.stream()
+			.map(templeBoard -> ManagedTempleBoardResponse.of(templeBoard, boardTypes.get(templeBoard.getTypeId())))
+			.toList();
+	}
+
+	private List<Long> typeIdsOf(List<TempleBoard> templeBoards) {
+		return templeBoards.stream().map(TempleBoard::getTypeId).distinct().toList();
 	}
 }
