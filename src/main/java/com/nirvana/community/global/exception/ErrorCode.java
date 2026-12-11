@@ -49,6 +49,7 @@ public enum ErrorCode {
 	PIN_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "상단 고정을 쓰지 않는 게시판입니다."),
 	POST_NOT_PINNABLE(HttpStatus.CONFLICT, "공개된 글만 상단에 고정할 수 있습니다."),
 	PIN_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "이 게시판에 고정할 수 있는 글 수를 넘었습니다."),
+	MEMBER_SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "운영자 권한을 확인하지 못해 처리하지 않았습니다. 잠시 후 다시 시도해주세요."),
 	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");
 
 	private final HttpStatus status;
