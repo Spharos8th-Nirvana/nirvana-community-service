@@ -52,6 +52,11 @@ spring:
 
 # Mongo·Redis 연결도 health 판정에 넣는다. 둘 중 하나라도 끊기면 /actuator/health가 DOWN(503)이다.
 management:
+  endpoints:
+    web:
+      exposure:
+        # health와 Prometheus 수집용 메트릭(/actuator/prometheus)만 연다. 바깥 요청은 NPM이 /actuator를 막는다.
+        include: health,prometheus
   health:
     mongodb:
       enabled: true
