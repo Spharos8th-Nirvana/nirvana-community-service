@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.nirvana.community.domain.board.entity.BoardType;
+import com.nirvana.community.domain.board.entity.TempleBoard;
 import com.nirvana.community.domain.board.service.BoardPermissionChecker;
 import com.nirvana.community.domain.board.service.BoardReader;
 import com.nirvana.community.domain.board.entity.BoardCategory;
@@ -56,23 +57,41 @@ public class PostQueryService {
 	private final BoardPermissionChecker boardPermissionChecker;
 
 	// 다건 조회: 게시판 글 목록 한 페이지를 읽는다. 게시판 확인 → 열람 권한 확인 → 카테고리 확인 → 조회.
-	// 공개 상태이고 숨김·삭제되지 않은 글만 준다. REVIEW 게시판도 막지 않는다. (COM-PST-20, COM-BRD-01, 4.5)
+	// 공개 상태이고 숨김·삭제되지 않은 플랫폼 글만 준다(사찰 탭 글은 빠진다). REVIEW 게시판도 막지 않는다. (COM-PST-20, COM-BRD-01, 4.5)
 	// keyword를 주면 제목에 그 글자가 들어 있는 글만 준다. null이면 거르지 않는다. (이슈 #47)
 	// sort가 LIKES면 좋아요순, 그 밖에는 최신순이다. (이슈 #54)
 	public Page<PostSummaryRow> listVisiblePosts(String boardCode, @Nullable Requester requester,
 		@Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort, Pageable pageable) {
 		BoardType boardType = boardReader.getActiveBoardType(boardCode);
 		boardPermissionChecker.validateReadable(boardType.getId(), requester);
+		return findVisibleSummaries(boardType, null, categoryUuid, keyword, sort, pageable);
+	}
+
+	// 다건 조회: 사찰 탭 글 목록 한 페이지를 읽는다. 게시판 확인 → 열람 권한 확인 → 탭 확인(꺼지거나 삭제된 탭은 404) → 조회.
+	// 거르는 조건·정렬·검색은 게시판 목록과 같고, 그 탭의 글만 준다. (COM-PST-20, COM-BRD-34)
+	public Page<PostSummaryRow> listVisibleTemplePosts(UUID templeUuid, String boardCode,
+		@Nullable Requester requester, @Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort,
+		Pageable pageable) {
+		BoardType boardType = boardReader.getActiveBoardType(boardCode);
+		boardPermissionChecker.validateReadable(boardType.getId(), requester);
+		TempleBoard templeBoard = boardReader.getOpenTempleBoard(templeUuid, boardType);
+		return findVisibleSummaries(boardType, templeBoard.getId(), categoryUuid, keyword, sort, pageable);
+	}
+
+	// templeBoardId가 null이면 플랫폼 글만 읽는다. sort가 LIKES면 좋아요순, 그 밖에는 최신순이다.
+	private Page<PostSummaryRow> findVisibleSummaries(BoardType boardType, @Nullable Long templeBoardId,
+		@Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort, Pageable pageable) {
 		Long categoryId = resolveCategoryFilter(boardType, categoryUuid);
 		String keywordPattern = toContainsPattern(keyword);
 		if (sort == PostSort.LIKES) {
 			// 정렬은 쿼리에 고정돼 있어 page, size만 넘긴다.
 			PageRequest pageOnly = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-			return postRepository.findVisibleSummariesOrderByLikes(boardType.getId(), categoryId, keywordPattern,
-				pageOnly);
+			return postRepository.findVisibleSummariesOrderByLikes(boardType.getId(), templeBoardId, categoryId,
+				keywordPattern, pageOnly);
 		}
 		PageRequest latestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), LATEST_FIRST);
-		return postRepository.findVisibleSummaries(boardType.getId(), categoryId, keywordPattern, latestFirst);
+		return postRepository.findVisibleSummaries(boardType.getId(), templeBoardId, categoryId, keywordPattern,
+			latestFirst);
 	}
 
 	// 다건 조회: 내가 쓴 글 목록 한 페이지를 읽는다. 임시저장·예약·공개·숨김 글을 모두 주고 삭제한 글만 뺀다. (COM-PST-25, 4.5)
@@ -86,10 +105,21 @@ public class PostQueryService {
 	// 수정할 수 없는 글(없는 글·남의 임시저장 404, 남의 글 403, 삭제된 글 409)은 미디어를 부르기 전에 여기서 거른다.
 	public List<UUID> findAttachedMediaUuidsForUpdate(UUID postUuid, Requester editor) {
 		Post post = postRepository.findByUuid(postUuid)
-			.filter(found -> found.isVisibleTo(editor))
+			.filter(found -> found.isEditableTargetFor(editor))
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 		post.validateUpdatableBy(editor);
 		return postMediaRepository.findMediaUuidsByPostUuid(postUuid);
+	}
+
+	// 단건 조회: 사찰 글이면 그 사찰 UUID, 플랫폼 글이면 null. 수정·공개·삭제 전 noticeManage 확인에서 쓴다. (COM-BRD-03)
+	public @Nullable UUID findTempleUuidOf(UUID postUuid, Requester requester) {
+		Post post = postRepository.findByUuid(postUuid)
+			.filter(found -> found.isEditableTargetFor(requester))
+			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+		if (!post.isTemplePost()) {
+			return null;
+		}
+		return boardReader.getTempleBoardById(post.getTempleBoardId()).getTempleUuid();
 	}
 
 	// 단건 조회: 좋아요·취소에서 대상 글을 읽는다. like 도메인은 PostRepository 대신 이 메서드를 쓴다.
@@ -133,7 +163,8 @@ public class PostQueryService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 	}
 
-	// 단건 조회: 게시글 상세. 글 조회(없는 글·남의 임시저장·예약 글은 404) → 게시판 확인 → 열람 권한 확인 → 카테고리.
+	// 단건 조회: 게시글 상세. 글 조회(없는 글·남의 임시저장·예약 글은 404) → 게시판 확인 → 열람 권한 확인
+	// → 사찰 글이면 탭이 열려 있는지(꺼지거나 삭제된 탭은 404) → 카테고리.
 	// 숨김·삭제 글도 여기서는 돌려준다. 본문을 보여 줄지는 PostService가 Post에 물어 정한다. (COM-PST-23, COM-BRD-01, 4.5)
 	public PostDetailRow getVisiblePost(UUID postUuid, @Nullable Requester requester) {
 		Post post = postRepository.findByUuid(postUuid)
@@ -141,6 +172,9 @@ public class PostQueryService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 		BoardType boardType = boardReader.getActiveBoardTypeById(post.getTypeId());
 		boardPermissionChecker.validateReadable(boardType.getId(), requester);
+		if (post.isTemplePost()) {
+			boardReader.getOpenTempleBoardById(post.getTempleBoardId());
+		}
 		return new PostDetailRow(post, boardType.getCode(), findCategoryOf(post));
 	}
 

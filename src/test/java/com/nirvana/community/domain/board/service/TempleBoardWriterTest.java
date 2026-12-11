@@ -145,6 +145,7 @@ class TempleBoardWriterTest {
 		givenNotice();
 		given(templeBoardRepository.findByTempleUuidAndTypeIdAndDeletedFalse(TEMPLE_UUID, NOTICE_ID))
 			.willReturn(Optional.empty());
+		given(templeBoardRepository.findUndeletedWithWriteLock(TEMPLE_UUID, NOTICE_ID)).willReturn(Optional.empty());
 
 		expectError(() -> templeBoardWriter.rename(TEMPLE_UUID, "NOTICE", "공지", OPERATOR.accountUuid()),
 			ErrorCode.TEMPLE_BOARD_NOT_FOUND);
@@ -171,7 +172,7 @@ class TempleBoardWriterTest {
 	void 글이_있으면_삭제하지_않고_409() {
 		BoardType notice = givenNotice();
 		TempleBoard tab = templeBoard(notice, "해인사 소식");
-		given(templeBoardRepository.findByTempleUuidAndTypeIdAndDeletedFalse(TEMPLE_UUID, NOTICE_ID))
+		given(templeBoardRepository.findUndeletedWithWriteLock(TEMPLE_UUID, NOTICE_ID))
 			.willReturn(Optional.of(tab));
 		given(postQueryService.existsPostInTempleBoard(10L)).willReturn(true);
 
@@ -183,7 +184,7 @@ class TempleBoardWriterTest {
 	void 글이_없으면_삭제한다() {
 		BoardType notice = givenNotice();
 		TempleBoard tab = templeBoard(notice, "해인사 소식");
-		given(templeBoardRepository.findByTempleUuidAndTypeIdAndDeletedFalse(TEMPLE_UUID, NOTICE_ID))
+		given(templeBoardRepository.findUndeletedWithWriteLock(TEMPLE_UUID, NOTICE_ID))
 			.willReturn(Optional.of(tab));
 		given(postQueryService.existsPostInTempleBoard(10L)).willReturn(false);
 

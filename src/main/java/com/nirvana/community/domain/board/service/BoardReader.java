@@ -61,6 +61,37 @@ public class BoardReader {
 			.orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
 	}
 
+	// 단건 조회: 사찰 글 작성에서 탭을 공유 잠금으로 읽는다. 없거나 삭제된 탭은 404, 꺼진 탭은 409. (COM-PST-03, COM-BRD-34)
+	// 교착을 피하려고 게시판을 먼저 잠근 뒤에 부른다(게시판 → 탭 → 카테고리 순서).
+	@Transactional(propagation = Propagation.MANDATORY)
+	public TempleBoard getWritableTempleBoardWithShareLock(UUID templeUuid, BoardType boardType) {
+		TempleBoard templeBoard = templeBoardRepository.findByTempleUuidAndTypeIdWithShareLock(templeUuid,
+				boardType.getId())
+			.orElseThrow(() -> new BusinessException(ErrorCode.TEMPLE_BOARD_NOT_FOUND));
+		templeBoard.validateWritable();
+		return templeBoard;
+	}
+
+	// 단건 조회: 사찰 글의 탭을 id로 읽는다. 탭 상태는 보지 않는다. 사찰 글 수정·공개·삭제에서 쓴다.
+	public TempleBoard getTempleBoardById(Long templeBoardId) {
+		return templeBoardRepository.findById(templeBoardId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.TEMPLE_BOARD_NOT_FOUND));
+	}
+
+	// 단건 조회: 사찰 탭 글 목록에서 쓴다. 꺼지거나 삭제된 탭은 없는 탭(404)으로 본다. (COM-PST-20, COM-BRD-30)
+	public TempleBoard getOpenTempleBoard(UUID templeUuid, BoardType boardType) {
+		return templeBoardRepository.findByTempleUuidAndTypeId(templeUuid, boardType.getId())
+			.filter(TempleBoard::isOpen)
+			.orElseThrow(() -> new BusinessException(ErrorCode.TEMPLE_BOARD_NOT_FOUND));
+	}
+
+	// 단건 조회: 사찰 글 상세에서 글의 탭을 읽는다. 목록에서 막힌 탭의 글이 상세로만 보이지 않게 404로 본다. (COM-BRD-30)
+	public TempleBoard getOpenTempleBoardById(Long templeBoardId) {
+		return templeBoardRepository.findById(templeBoardId)
+			.filter(TempleBoard::isOpen)
+			.orElseThrow(() -> new BusinessException(ErrorCode.TEMPLE_BOARD_NOT_FOUND));
+	}
+
 	// 단건 조회: 게시글 목록에서 쓴다. 잠그지 않고 읽는다. 비활성 게시판은 없는 게시판과 같이 404로 본다. (COM-BRD-12)
 	public BoardType getActiveBoardType(String boardCode) {
 		return boardTypeRepository.findByCode(boardCode)
