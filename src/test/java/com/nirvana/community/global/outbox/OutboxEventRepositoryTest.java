@@ -14,7 +14,6 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.Limit;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +38,7 @@ class OutboxEventRepositoryTest {
 	private TestEntityManager entityManager;
 
 	@Test
-	void 보낼_시각이_된_PENDING만_오래된_순으로_한_묶음_읽는다() {
+	void 보낼_시각이_된_PENDING의_id만_오래된_순으로_정한_수만큼_읽는다() {
 		OutboxEvent first = save(pending(NOW.minusMinutes(2)));
 		OutboxEvent second = save(pending(NOW));
 		save(pending(NOW.plusSeconds(1)));
@@ -49,12 +48,8 @@ class OutboxEventRepositoryTest {
 		OutboxEvent third = save(pending(NOW.minusMinutes(1)));
 		entityManager.clear();
 
-		List<Long> due = outboxEventRepository
-			.findByStatusAndNextAttemptAtLessThanEqualOrderByIdAsc(OutboxStatus.PENDING, NOW, Limit.of(100))
-			.stream().map(OutboxEvent::getId).toList();
-		List<Long> limited = outboxEventRepository
-			.findByStatusAndNextAttemptAtLessThanEqualOrderByIdAsc(OutboxStatus.PENDING, NOW, Limit.of(2))
-			.stream().map(OutboxEvent::getId).toList();
+		List<Long> due = outboxEventRepository.findDueIds(NOW, 100);
+		List<Long> limited = outboxEventRepository.findDueIds(NOW, 2);
 
 		assertThat(due).containsExactly(first.getId(), second.getId(), third.getId());
 		assertThat(limited).containsExactly(first.getId(), second.getId());
