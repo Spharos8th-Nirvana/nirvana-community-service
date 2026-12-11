@@ -2,8 +2,8 @@ package com.nirvana.community.global.outbox;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -13,11 +13,11 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.core.NestedExceptionUtils;
-import org.springframework.data.domain.Limit;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,35 +29,39 @@ import lombok.extern.slf4j.Slf4j;
 public class OutboxEventDispatcher {
 
 	private static final String DISPATCH_DELAY = "${community.outbox.dispatch.fixed-delay:PT1S}";
-	// 한 번에 읽어 보내는 이벤트 수.
-	private static final int BATCH_SIZE = 100;
+	// 한 번 실행에서 보내는 최대 이벤트 수. 나머지는 다음 실행에 보낸다.
+	private static final int MAX_EVENTS_PER_RUN = 100;
+	// 한 번 선점할 때 고르는 후보 수. 앞 후보를 다른 서버가 잠갔으면 다음 후보를 잠근다.
+	private static final int CLAIM_CANDIDATES = 10;
 	// 보낸 결과를 기다리는 시간. producer의 max.block.ms(2초) + delivery.timeout.ms(6초)보다 길게 둔다.
 	private static final Duration SEND_TIMEOUT = Duration.ofSeconds(10);
 
 	private final OutboxEventRepository outboxEventRepository;
 	private final KafkaTemplate<String, String> kafkaTemplate;
+	private final TransactionTemplate transactionTemplate;
 	// 이벤트 종류별 토픽. 미디어 연결·해제는 같은 토픽(MED-INT-02), 그 밖은 이벤트 하나에 토픽 하나다(K-08).
 	private final Map<String, String> topicsByEventType;
 
 	public OutboxEventDispatcher(OutboxEventRepository outboxEventRepository,
-		KafkaTemplate<String, String> kafkaTemplate,
+		KafkaTemplate<String, String> kafkaTemplate, TransactionTemplate transactionTemplate,
 		@Value("${community.outbox.topics.media-lifecycle:nirvana.media.media-lifecycle}") String mediaLifecycleTopic,
 		@Value("${community.outbox.topics.comment-created:nirvana.community.comment-created}")
 		String commentCreatedTopic) {
 		this.outboxEventRepository = outboxEventRepository;
 		this.kafkaTemplate = kafkaTemplate;
+		this.transactionTemplate = transactionTemplate;
 		this.topicsByEventType = Map.of(
 			OutboxEventRecorder.MEDIA_ATTACHED, mediaLifecycleTopic,
 			OutboxEventRecorder.MEDIA_DETACHED, mediaLifecycleTopic,
 			OutboxEventRecorder.COMMENT_CREATED, commentCreatedTopic);
 	}
 
-	// 기본 1초마다 돈다. Kafka에 닿지 못하면 이벤트를 그대로 두고 다음 실행에 보낸다.
+	// 기본 1초마다 돈다. 보낼 것이 없거나 Kafka에 닿지 못하면 이번 실행을 멈추고 다음 실행에 보낸다.
 	@Scheduled(initialDelayString = DISPATCH_DELAY, fixedDelayString = DISPATCH_DELAY)
 	public void dispatch() {
 		try {
-			for (OutboxEvent event : findDueEvents()) {
-				if (!publish(event)) {
+			for (int count = 0; count < MAX_EVENTS_PER_RUN; count++) {
+				if (!Boolean.TRUE.equals(transactionTemplate.execute(status -> publishNext()))) {
 					return;
 				}
 			}
@@ -66,10 +70,16 @@ public class OutboxEventDispatcher {
 		}
 	}
 
-	// 다건 조회: 보낼 시각이 된 PENDING 이벤트를 오래된 것부터 한 묶음 읽는다.
-	private List<OutboxEvent> findDueEvents() {
-		return outboxEventRepository.findByStatusAndNextAttemptAtLessThanEqualOrderByIdAsc(OutboxStatus.PENDING,
-			LocalDateTime.now(), Limit.of(BATCH_SIZE));
+	// 한 트랜잭션에서 행 하나를 잠그고 보낸 결과까지 저장한다. 다음 행으로 넘어가도 되면 true다.
+	// 정렬 쿼리에 바로 잠그면 읽은 행을 모두 잠가, 후보는 잠그지 않고 고른 뒤 처음 잠기는 한 행만 쓴다.
+	private boolean publishNext() {
+		LocalDateTime now = LocalDateTime.now();
+		return outboxEventRepository.findDueIds(now, CLAIM_CANDIDATES).stream()
+			.map(id -> outboxEventRepository.findDueByIdForUpdate(id, now))
+			.flatMap(Optional::stream)
+			.findFirst()
+			.map(this::publish)
+			.orElse(false);
 	}
 
 	// 보낸 결과를 상태로 남긴다. Kafka에 닿지 못했으면 이벤트를 그대로 두고 false를 돌려 이번 실행을 멈춘다.

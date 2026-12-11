@@ -2,6 +2,7 @@ package com.nirvana.community.global.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -10,7 +11,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.time.LocalDateTime;
+import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Optional;
+import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -28,6 +32,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 발송기가 이벤트를 보내고 결과를 상태로 남기는지, 실패가 다른 이벤트를 막지 않는지 확인한다. Kafka·Repository는 가짜(Mock)다. (MED-INT-02)
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
@@ -37,16 +43,20 @@ class OutboxEventDispatcherTest {
 	private static final String COMMENT_TOPIC = "nirvana.community.comment-created";
 	private static final int PARTITION = 2;
 	private static final long OFFSET = 41L;
+	private static final Long CANDIDATE_ID = 1L;
 
 	@Mock
 	private OutboxEventRepository outboxEventRepository;
 	@Mock
 	private KafkaTemplate<String, String> kafkaTemplate;
+	@Mock
+	private PlatformTransactionManager transactionManager;
 	private OutboxEventDispatcher dispatcher;
 
 	@BeforeEach
 	void setUp() {
-		dispatcher = new OutboxEventDispatcher(outboxEventRepository, kafkaTemplate, TOPIC, COMMENT_TOPIC);
+		dispatcher = new OutboxEventDispatcher(outboxEventRepository, kafkaTemplate,
+			new TransactionTemplate(transactionManager), TOPIC, COMMENT_TOPIC);
 	}
 
 	@Test
@@ -157,6 +167,7 @@ class OutboxEventDispatcherTest {
 		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDING);
 		assertThat(event.getAttemptCount()).isEqualTo(9);
 
+		givenDue(event);
 		dispatcher.dispatch();
 		assertThat(event.getStatus()).isEqualTo(OutboxStatus.FAILED);
 		assertThat(event.getAttemptCount()).isEqualTo(10);
@@ -178,18 +189,47 @@ class OutboxEventDispatcherTest {
 	}
 
 	@Test
+	void 앞_후보를_다른_발송기가_잠갔으면_다음_후보를_잠가_보낸다() {
+		OutboxEvent event = mediaAttached("{\"n\":2}");
+		given(outboxEventRepository.findDueIds(any(), anyInt())).willReturn(List.of(1L, 2L), List.of());
+		given(outboxEventRepository.findDueByIdForUpdate(eq(1L), any())).willReturn(Optional.empty());
+		given(outboxEventRepository.findDueByIdForUpdate(eq(2L), any())).willReturn(Optional.of(event));
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
+		verify(kafkaTemplate, times(1)).send(anyString(), anyString(), anyString());
+	}
+
+	@Test
+	void 이벤트마다_선점부터_결과_저장까지_한_트랜잭션으로_처리한다() {
+		givenDue(mediaAttached("{\"n\":1}"), mediaAttached("{\"n\":2}"));
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		// 이벤트 2건 + 더 보낼 것이 없음을 확인한 1건
+		verify(transactionManager, times(3)).getTransaction(any());
+		verify(transactionManager, times(3)).commit(any());
+	}
+
+	@Test
 	void 이벤트를_읽지_못해도_예외를_밖으로_던지지_않는다() {
-		given(outboxEventRepository.findByStatusAndNextAttemptAtLessThanEqualOrderByIdAsc(any(), any(), any()))
-			.willThrow(new IllegalStateException("DB 연결 실패"));
+		given(outboxEventRepository.findDueIds(any(), anyInt())).willThrow(new IllegalStateException("DB 연결 실패"));
 
 		dispatcher.dispatch();
 
 		verify(kafkaTemplate, never()).send(anyString(), anyString(), anyString());
 	}
 
+	// 후보 조회와 잠금이 주어진 이벤트를 차례로 돌려주고, 다 돌려준 뒤에는 후보가 없게 한다.
 	private void givenDue(OutboxEvent... events) {
-		given(outboxEventRepository.findByStatusAndNextAttemptAtLessThanEqualOrderByIdAsc(eq(OutboxStatus.PENDING),
-			any(), any())).willReturn(List.of(events));
+		Queue<OutboxEvent> due = new ArrayDeque<>(List.of(events));
+		given(outboxEventRepository.findDueIds(any(), anyInt()))
+			.willAnswer(invocation -> due.isEmpty() ? List.of() : List.of(CANDIDATE_ID));
+		given(outboxEventRepository.findDueByIdForUpdate(eq(CANDIDATE_ID), any()))
+			.willAnswer(invocation -> Optional.ofNullable(due.poll()));
 	}
 
 	private static CompletableFuture<SendResult<String, String>> sent() {
