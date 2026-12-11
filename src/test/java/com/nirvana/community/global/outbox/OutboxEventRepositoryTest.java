@@ -23,7 +23,7 @@ import com.nirvana.community.global.config.JpaAuditingConfig;
 
 import tools.jackson.databind.json.JsonMapper;
 
-// 아웃박스 저장, 발송 대상 조회, 트랜잭션 밖 기록 거절을 H2 메모리 DB로 확인한다. (MED-INT-02)
+// 아웃박스 저장, 발송 후보·잠금 조회, 트랜잭션 밖 기록 거절을 H2 메모리 DB로 확인한다. (MED-INT-02)
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @Import({JpaAuditingConfig.class, OutboxEventRecorder.class, OutboxEventRepositoryTest.JsonConfig.class})
 class OutboxEventRepositoryTest {
@@ -53,6 +53,21 @@ class OutboxEventRepositoryTest {
 
 		assertThat(due).containsExactly(first.getId(), second.getId(), third.getId());
 		assertThat(limited).containsExactly(first.getId(), second.getId());
+	}
+
+	@Test
+	void 잠금_조회는_아직_보낼_PENDING_행만_돌려준다() {
+		OutboxEvent due = save(pending(NOW));
+		OutboxEvent waiting = save(pending(NOW.plusSeconds(1)));
+		OutboxEvent published = pending(NOW);
+		published.markPublished(NOW);
+		published = save(published);
+		entityManager.clear();
+
+		assertThat(outboxEventRepository.findDueByIdForUpdate(due.getId(), NOW)).get()
+			.extracting(OutboxEvent::getId).isEqualTo(due.getId());
+		assertThat(outboxEventRepository.findDueByIdForUpdate(waiting.getId(), NOW)).isEmpty();
+		assertThat(outboxEventRepository.findDueByIdForUpdate(published.getId(), NOW)).isEmpty();
 	}
 
 	@Test

@@ -189,6 +189,32 @@ class OutboxEventDispatcherTest {
 	}
 
 	@Test
+	void 앞_후보를_다른_발송기가_잠갔으면_다음_후보를_잠가_보낸다() {
+		OutboxEvent event = mediaAttached("{\"n\":2}");
+		given(outboxEventRepository.findDueIds(any(), anyInt())).willReturn(List.of(1L, 2L), List.of());
+		given(outboxEventRepository.findDueByIdForUpdate(eq(1L), any())).willReturn(Optional.empty());
+		given(outboxEventRepository.findDueByIdForUpdate(eq(2L), any())).willReturn(Optional.of(event));
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
+		verify(kafkaTemplate, times(1)).send(anyString(), anyString(), anyString());
+	}
+
+	@Test
+	void 이벤트마다_선점부터_결과_저장까지_한_트랜잭션으로_처리한다() {
+		givenDue(mediaAttached("{\"n\":1}"), mediaAttached("{\"n\":2}"));
+		given(kafkaTemplate.send(anyString(), anyString(), anyString())).willReturn(sent());
+
+		dispatcher.dispatch();
+
+		// 이벤트 2건 + 더 보낼 것이 없음을 확인한 1건
+		verify(transactionManager, times(3)).getTransaction(any());
+		verify(transactionManager, times(3)).commit(any());
+	}
+
+	@Test
 	void 이벤트를_읽지_못해도_예외를_밖으로_던지지_않는다() {
 		given(outboxEventRepository.findDueIds(any(), anyInt())).willThrow(new IllegalStateException("DB 연결 실패"));
 
