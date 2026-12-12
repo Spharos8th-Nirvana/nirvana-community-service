@@ -6,6 +6,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.ServiceInstance;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -24,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class HttpMemberOperatorPermissionChecker implements OperatorPermissionChecker {
 
+	private static final String MEMBER_SERVICE_ID = "member-service";
 	private static final String AUTHORIZATION_CHECK_PATH = "/internal/operator-authorizations/check";
 	private static final String NOTICE_MANAGE_ACTION = "noticeManage";
 	// Member가 늦거나 꺼져도 쓰기 요청이 오래 멈추지 않게 미디어 호출과 같은 시간만 기다린다.
@@ -31,19 +34,22 @@ public class HttpMemberOperatorPermissionChecker implements OperatorPermissionCh
 	private static final Duration READ_TIMEOUT = Duration.ofSeconds(3);
 
 	private final RestClient restClient;
+	private final String serviceUrl;
+	private final LoadBalancerClient loadBalancer;
 
 	@Autowired
-	public HttpMemberOperatorPermissionChecker(
-		@Value("${community.member.service-url:${MEMBER_SERVICE_URL:http://localhost:8082}}") String serviceUrl) {
+	public HttpMemberOperatorPermissionChecker(@Value("${community.member.service-url:}") String serviceUrl,
+		LoadBalancerClient loadBalancer) {
 		this(RestClient.builder()
-			.baseUrl(serviceUrl)
 			.requestFactory(timeoutRequestFactory())
-			.build());
+			.build(), serviceUrl, loadBalancer);
 	}
 
 	// 테스트가 가짜 서버에 묶은 RestClient를 넣을 때 쓴다.
-	HttpMemberOperatorPermissionChecker(RestClient restClient) {
+	HttpMemberOperatorPermissionChecker(RestClient restClient, String serviceUrl, LoadBalancerClient loadBalancer) {
 		this.restClient = restClient;
+		this.serviceUrl = serviceUrl.strip().replaceFirst("/+$", "");
+		this.loadBalancer = loadBalancer;
 	}
 
 	@Override
@@ -65,7 +71,7 @@ public class HttpMemberOperatorPermissionChecker implements OperatorPermissionCh
 		CheckResponse response;
 		try {
 			response = restClient.post()
-				.uri(AUTHORIZATION_CHECK_PATH)
+				.uri(memberBaseUrl() + AUTHORIZATION_CHECK_PATH)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(new CheckRequest(operatorUuid, templeUuid, action))
 				.retrieve()
@@ -79,6 +85,19 @@ public class HttpMemberOperatorPermissionChecker implements OperatorPermissionCh
 			throw new BusinessException(ErrorCode.MEMBER_SERVICE_UNAVAILABLE);
 		}
 		return response.data().allowed();
+	}
+
+	// 주소를 비워 두면 Eureka에서 member-service를 찾는다.
+	private String memberBaseUrl() {
+		if (!serviceUrl.isEmpty()) {
+			return serviceUrl;
+		}
+		ServiceInstance instance = loadBalancer.choose(MEMBER_SERVICE_ID);
+		if (instance == null) {
+			log.warn("Member instance not found: serviceId={}", MEMBER_SERVICE_ID);
+			throw new BusinessException(ErrorCode.MEMBER_SERVICE_UNAVAILABLE);
+		}
+		return instance.getUri().toString();
 	}
 
 	private static SimpleClientHttpRequestFactory timeoutRequestFactory() {

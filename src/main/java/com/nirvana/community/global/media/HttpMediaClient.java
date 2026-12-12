@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.ServiceInstance;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -28,26 +30,30 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class HttpMediaClient implements MediaClient {
 
+	private static final String MEDIA_SERVICE_ID = "media-service";
 	private static final String ATTACHABILITY_CHECK_PATH = "/internal/v1/media/attachability-checks";
 	// 미디어 서비스가 늦거나 꺼져도 글 저장 요청이 오래 멈추지 않게 짧게 기다린다.
 	private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(1);
 	private static final Duration READ_TIMEOUT = Duration.ofSeconds(3);
 
 	private final RestClient restClient;
+	private final String serviceUrl;
+	private final LoadBalancerClient loadBalancer;
 	private final String internalToken;
 
 	@Autowired
-	public HttpMediaClient(@Value("${community.media.service-url}") String serviceUrl,
-		@Value("${INTERNAL_TOKEN_SECRET}") String internalToken) {
+	public HttpMediaClient(@Value("${community.media.service-url:}") String serviceUrl,
+		LoadBalancerClient loadBalancer, @Value("${INTERNAL_TOKEN_SECRET}") String internalToken) {
 		this(RestClient.builder()
-			.baseUrl(serviceUrl)
 			.requestFactory(timeoutRequestFactory())
-			.build(), internalToken);
+			.build(), serviceUrl, loadBalancer, internalToken);
 	}
 
 	// 테스트가 가짜 서버에 묶은 RestClient를 넣을 때 쓴다.
-	HttpMediaClient(RestClient restClient, String internalToken) {
+	HttpMediaClient(RestClient restClient, String serviceUrl, LoadBalancerClient loadBalancer, String internalToken) {
 		this.restClient = restClient;
+		this.serviceUrl = serviceUrl.strip().replaceFirst("/+$", "");
+		this.loadBalancer = loadBalancer;
 		this.internalToken = internalToken;
 	}
 
@@ -62,7 +68,7 @@ public class HttpMediaClient implements MediaClient {
 		CheckResponse response;
 		try {
 			response = restClient.post()
-				.uri(ATTACHABILITY_CHECK_PATH)
+				.uri(mediaBaseUrl() + ATTACHABILITY_CHECK_PATH)
 				.header(InternalAuthFilter.INTERNAL_TOKEN, internalToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(request)
@@ -87,6 +93,19 @@ public class HttpMediaClient implements MediaClient {
 			throw unreadableResponse();
 		}
 		return mediaUuids.stream().map(byUuid::get).toList();
+	}
+
+	// 주소를 비워 두면 Eureka에서 media-service를 찾는다.
+	private String mediaBaseUrl() {
+		if (!serviceUrl.isEmpty()) {
+			return serviceUrl;
+		}
+		ServiceInstance instance = loadBalancer.choose(MEDIA_SERVICE_ID);
+		if (instance == null) {
+			log.warn("Media instance not found: serviceId={}", MEDIA_SERVICE_ID);
+			throw new BusinessException(ErrorCode.MEDIA_SERVICE_UNAVAILABLE);
+		}
+		return instance.getUri().toString();
 	}
 
 	private BusinessException unreadableResponse() {
