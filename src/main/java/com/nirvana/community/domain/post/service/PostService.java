@@ -36,6 +36,7 @@ import com.nirvana.community.global.author.AuthorNameProvider;
 import com.nirvana.community.global.exception.BusinessException;
 import com.nirvana.community.global.exception.ErrorCode;
 import com.nirvana.community.global.media.MediaClient;
+import com.nirvana.community.global.member.OperatorPermissionChecker;
 import com.nirvana.community.global.response.ErrorDetail;
 import com.nirvana.community.global.response.PageResponse;
 
@@ -55,6 +56,7 @@ public class PostService {
 	private final PostStatsReader postStatsReader;
 	private final PostViewCounter postViewCounter;
 	private final PostLikeService postLikeService;
+	private final OperatorPermissionChecker operatorPermissionChecker;
 
 	// 본문 정제 → 이미지 개수·대표 이미지 확인 → 작성자 이름 조회 → 미디어 확인 → (트랜잭션) 확인과 저장·이미지 연결.
 	// 임시저장도 같은 순서다. (COM-PST-01, COM-PST-04, COM-PST-05, COM-PST-30, COM-PST-32)
@@ -69,27 +71,45 @@ public class PostService {
 		return CreatePostResponse.from(post);
 	}
 
+	// 그 사찰 noticeManage 확인 → 본문 정제 → 이미지 확인 → 작성자 이름 → 미디어 확인 → (트랜잭션) 탭 확인과 저장.
+	// 원격 권한 확인은 DB 커넥션을 붙잡지 않게 트랜잭션 밖에서 먼저 한다. (COM-PST-03, COM-BRD-03, COM-BRD-34)
+	public CreatePostResponse createInTempleBoard(Requester requester, UUID templeUuid, String boardCode,
+		CreatePostRequest request) {
+		operatorPermissionChecker.validateNoticeManageable(requester, templeUuid);
+		String content = postContentSanitizer.sanitize(request.content());
+		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
+		String authorName = authorNameProvider.getAuthorName(requester);
+		validateAttachable(requester, images.mediaUuids());
+		Post post = postWriter.createInTempleBoard(templeUuid, boardCode, requester, authorName, request.title(),
+			content, request.categoryUuid(), request.statusOrDefault(), images);
+		return CreatePostResponse.from(post);
+	}
+
 	// 본문 정제 → 이미지 개수·대표 이미지 확인 → (트랜잭션) 수정할 수 있는 글인지 확인·기존 연결 읽기
-	// → 새 이미지만 미디어 확인 → (트랜잭션) 확인과 수정·연결 맞추기.
-	// (COM-PST-08, COM-PST-04, COM-PST-31, COM-PST-32, MED-GET-05)
+	// → 사찰 글이면 noticeManage 확인 → 새 이미지만 미디어 확인 → (트랜잭션) 확인과 수정·연결 맞추기.
+	// (COM-BRD-03, COM-PST-08, COM-PST-04, COM-PST-31, COM-PST-32, MED-GET-05)
 	public UpdatePostResponse update(Requester requester, UUID postUuid, UpdatePostRequest request) {
 		String content = postContentSanitizer.sanitize(request.content());
 		PostImages images = PostImages.of(postContentSanitizer.extractImageUrls(content), request.thumbnailMediaUuid());
-		List<UUID> newMediaUuids = images.addedTo(postQueryService.findAttachedMediaUuidsForUpdate(postUuid, requester));
+		List<UUID> attachedMediaUuids = postQueryService.findAttachedMediaUuidsForUpdate(postUuid, requester);
+		validateTempleManageable(requester, postUuid);
+		List<UUID> newMediaUuids = images.addedTo(attachedMediaUuids);
 		validateAttachable(requester, newMediaUuids);
 		Post post = postWriter.update(postUuid, requester, request.title(), content, request.categoryUuid(),
 			images, newMediaUuids);
 		return UpdatePostResponse.from(post);
 	}
 
-	// (트랜잭션) 확인과 공개. 응답은 수정과 같이 식별자·제목·상태만 준다. (COM-PST-05, COM-PST-12)
+	// 사찰 글이면 noticeManage 확인 → (트랜잭션) 확인과 공개. 응답은 수정과 같이 식별자·제목·상태만 준다. (COM-PST-05, COM-PST-12)
 	public UpdatePostResponse publish(Requester requester, UUID postUuid) {
+		validateTempleManageable(requester, postUuid);
 		Post post = postWriter.publish(postUuid, requester);
 		return UpdatePostResponse.from(post);
 	}
 
-	// (트랜잭션) 확인과 삭제 표시, 붙어 있던 이미지의 MediaDetached 기록. (COM-PST-09, COM-PST-15, MED-INT-02)
+	// 사찰 글이면 noticeManage 확인 → (트랜잭션) 확인과 삭제 표시, MediaDetached 기록. (COM-PST-09, COM-PST-15, MED-INT-02)
 	public void delete(Requester requester, UUID postUuid) {
+		validateTempleManageable(requester, postUuid);
 		postWriter.delete(postUuid, requester);
 	}
 
@@ -100,8 +120,19 @@ public class PostService {
 	// 카테고리는 지우지 않고 보관만 하므로(COM-BRD-22) 트랜잭션 밖에서 따로 읽어도 이름을 못 찾을 일이 없다.
 	public PageResponse<PostSummaryResponse> listPosts(String boardCode, @Nullable Requester requester,
 		@Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort, Pageable pageable) {
-		Page<PostSummaryRow> posts = postQueryService.listVisiblePosts(boardCode, requester, categoryUuid, keyword,
-			sort, pageable);
+		return toSummaryPage(postQueryService.listVisiblePosts(boardCode, requester, categoryUuid, keyword, sort,
+			pageable));
+	}
+
+	// 다건 조회: 사찰 탭 글 목록. 게시판 목록과 같은 순서·응답이고 그 탭의 글만 준다. (COM-PST-20, COM-BRD-34)
+	public PageResponse<PostSummaryResponse> listTemplePosts(UUID templeUuid, String boardCode,
+		@Nullable Requester requester, @Nullable UUID categoryUuid, @Nullable String keyword, PostSort sort,
+		Pageable pageable) {
+		return toSummaryPage(postQueryService.listVisibleTemplePosts(templeUuid, boardCode, requester, categoryUuid,
+			keyword, sort, pageable));
+	}
+
+	private PageResponse<PostSummaryResponse> toSummaryPage(Page<PostSummaryRow> posts) {
 		Map<Long, BoardCategory> categories = boardReader.findCategoriesByIds(categoryIdsOf(posts.getContent()));
 		Map<UUID, PostCounts> counts = postStatsReader.getCountsByPostUuids(postUuidsOf(posts.getContent()));
 		return PageResponse.from(posts.map(post ->
@@ -158,6 +189,14 @@ public class PostService {
 			.toList();
 		if (!rejected.isEmpty()) {
 			throw new BusinessException(ErrorCode.MEDIA_NOT_ATTACHABLE, rejected);
+		}
+	}
+
+	// 사찰 글은 noticeManage로 판단(사용자 결정 12/10, COM-BRD-03). 작성자가 아니어도 되고, 원격 확인이라 트랜잭션 밖에서 한다.
+	private void validateTempleManageable(Requester requester, UUID postUuid) {
+		UUID templeUuid = postQueryService.findTempleUuidOf(postUuid, requester);
+		if (templeUuid != null) {
+			operatorPermissionChecker.validateNoticeManageable(requester, templeUuid);
 		}
 	}
 

@@ -40,7 +40,7 @@ class PostRepositorySummaryTest {
 	void 게시판_목록은_대표_이미지_주소를_읽는다() {
 		savePost(THUMBNAIL, THUMBNAIL_URL);
 
-		PostSummaryRow row = postRepository.findVisibleSummaries(TYPE_ID, null, null, FIRST_PAGE)
+		PostSummaryRow row = postRepository.findVisibleSummaries(TYPE_ID, null, null, null, FIRST_PAGE)
 			.getContent().getFirst();
 
 		assertThat(row.thumbnailMediaUuid()).isEqualTo(THUMBNAIL);
@@ -51,7 +51,7 @@ class PostRepositorySummaryTest {
 	void 좋아요순_목록도_대표_이미지_주소를_읽는다() {
 		savePost(THUMBNAIL, THUMBNAIL_URL);
 
-		PostSummaryRow row = postRepository.findVisibleSummariesOrderByLikes(TYPE_ID, null, null, FIRST_PAGE)
+		PostSummaryRow row = postRepository.findVisibleSummariesOrderByLikes(TYPE_ID, null, null, null, FIRST_PAGE)
 			.getContent().getFirst();
 
 		assertThat(row.thumbnailUrl()).isEqualTo(THUMBNAIL_URL);
@@ -72,7 +72,7 @@ class PostRepositorySummaryTest {
 	void 대표_이미지가_없는_글은_주소가_null이다() {
 		savePost(null, null);
 
-		assertThat(postRepository.findVisibleSummaries(TYPE_ID, null, null, FIRST_PAGE).getContent().getFirst()
+		assertThat(postRepository.findVisibleSummaries(TYPE_ID, null, null, null, FIRST_PAGE).getContent().getFirst()
 			.thumbnailUrl()).isNull();
 		assertThat(postRepository.findMySummaries(USER.accountUuid(), USER.accountType(), null, FIRST_PAGE)
 			.getContent().getFirst().thumbnailUrl()).isNull();
