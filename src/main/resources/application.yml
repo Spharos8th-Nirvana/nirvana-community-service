@@ -145,6 +145,9 @@ community:
     cdn-base-url: ${MEDIA_CDN_BASE_URL:http://localhost:4566/nirvana-media/}
     # 본문 이미지를 글에 붙일 수 있는지 확인하는 미디어 서비스 주소. (COM-INT-04, MED-INT-01)
     service-url: ${MEDIA_SERVICE_URL:http://localhost:8085}
+  member:
+    # 운영자 권한을 확인하는 Member 서비스 주소. (MEM-INT-07)
+    service-url: ${MEMBER_SERVICE_URL:http://localhost:8082}
 ---
 spring:
   config:
@@ -188,8 +191,11 @@ springdoc:
 community:
   media:
     cdn-base-url: ${MEDIA_CDN_BASE_URL:https://cdn.nirvana.com/}
-    # 서버 env 파일에 미디어 서비스 주소를 넣는다. 넣기 전에는 이미지가 있는 글 저장이 503이다. (COM-INT-04, MED-INT-01)
-    service-url: ${MEDIA_SERVICE_URL:http://localhost:8085}
+    # 비워 두면 Eureka에서 media-service를 찾는다. env에 MEDIA_SERVICE_URL이 있으면 그 주소를 쓴다. (COM-INT-04, MED-INT-01)
+    service-url: ${MEDIA_SERVICE_URL:}
+  member:
+    # 비워 두면 Eureka에서 member-service를 찾는다. env에 MEMBER_SERVICE_URL이 있으면 그 주소를 쓴다. (MEM-INT-07)
+    service-url: ${MEMBER_SERVICE_URL:}
   outbox:
     dispatch:
       # 서버에 아직 Kafka가 없어 발송기를 기본으로 끈다. Kafka를 붙이면 env에 OUTBOX_DISPATCH_ENABLED=true를 넣는다.
