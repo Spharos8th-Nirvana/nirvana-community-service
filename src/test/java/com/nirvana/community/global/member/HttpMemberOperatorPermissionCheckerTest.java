@@ -2,6 +2,9 @@ package com.nirvana.community.global.member;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -19,6 +22,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.cloud.client.DefaultServiceInstance;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -39,14 +44,17 @@ class HttpMemberOperatorPermissionCheckerTest {
 
 	private static final Requester OPERATOR = new Requester(OPERATOR_UUID, AccountType.OPERATOR);
 
+	private final LoadBalancerClient loadBalancer = mock(LoadBalancerClient.class);
 	private MockRestServiceServer server;
+	private RestClient restClient;
 	private HttpMemberOperatorPermissionChecker checker;
 
 	@BeforeEach
 	void setUp() {
-		RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
+		RestClient.Builder builder = RestClient.builder();
 		server = MockRestServiceServer.bindTo(builder).build();
-		checker = new HttpMemberOperatorPermissionChecker(builder.build());
+		restClient = builder.build();
+		checker = new HttpMemberOperatorPermissionChecker(restClient, BASE_URL, loadBalancer);
 	}
 
 	@Test
@@ -128,9 +136,40 @@ class HttpMemberOperatorPermissionCheckerTest {
 	@Test
 	void Member에_연결하지_못하면_거절한다() {
 		// 1번 포트는 열려 있지 않아 연결이 바로 거절된다.
-		HttpMemberOperatorPermissionChecker unreachable = new HttpMemberOperatorPermissionChecker("http://localhost:1");
+		HttpMemberOperatorPermissionChecker unreachable = new HttpMemberOperatorPermissionChecker("http://localhost:1", loadBalancer);
 
 		assertRejected(() -> unreachable.validateNoticeManageable(OPERATOR, TEMPLE_UUID), ErrorCode.MEMBER_SERVICE_UNAVAILABLE);
+	}
+
+	@Test
+	void 주소가_있으면_Eureka를_찾지_않고_그_주소로_보낸다() {
+		server.expect(requestTo(CHECK_URL))
+			.andRespond(withSuccess(responseJson(true, "MANAGER", null), MediaType.APPLICATION_JSON));
+
+		assertThatCode(() -> checker.validateNoticeManageable(OPERATOR, TEMPLE_UUID)).doesNotThrowAnyException();
+		server.verify();
+		verifyNoInteractions(loadBalancer);
+	}
+
+	@Test
+	void 주소가_비어_있으면_Eureka에서_찾은_member_service_주소로_보낸다() {
+		given(loadBalancer.choose("member-service"))
+			.willReturn(new DefaultServiceInstance("member-1", "member-service", "10.0.0.5", 8082, false));
+		HttpMemberOperatorPermissionChecker eurekaChecker = new HttpMemberOperatorPermissionChecker(restClient, "", loadBalancer);
+		server.expect(requestTo("http://10.0.0.5:8082/internal/operator-authorizations/check"))
+			.andRespond(withSuccess(responseJson(true, "MANAGER", null), MediaType.APPLICATION_JSON));
+
+		assertThatCode(() -> eurekaChecker.validateNoticeManageable(OPERATOR, TEMPLE_UUID)).doesNotThrowAnyException();
+		server.verify();
+	}
+
+	@Test
+	void 주소가_비어_있고_Eureka에도_없으면_거절한다() {
+		given(loadBalancer.choose("member-service")).willReturn(null);
+		HttpMemberOperatorPermissionChecker eurekaChecker = new HttpMemberOperatorPermissionChecker(restClient, "", loadBalancer);
+
+		assertRejected(() -> eurekaChecker.validateNoticeManageable(OPERATOR, TEMPLE_UUID), ErrorCode.MEMBER_SERVICE_UNAVAILABLE);
+		server.verify();
 	}
 
 	private void assertUnavailable() {
