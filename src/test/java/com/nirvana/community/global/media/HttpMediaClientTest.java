@@ -2,6 +2,7 @@ package com.nirvana.community.global.media;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -39,14 +41,17 @@ class HttpMediaClientTest {
 
 	private static final String INTERNAL_TOKEN = "community-media-test-secret-0123456789";
 
+	private final LoadBalancerClient loadBalancer = mock(LoadBalancerClient.class);
 	private MockRestServiceServer server;
+	private RestClient restClient;
 	private HttpMediaClient mediaClient;
 
 	@BeforeEach
 	void setUp() {
-		RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
+		RestClient.Builder builder = RestClient.builder();
 		server = MockRestServiceServer.bindTo(builder).build();
-		mediaClient = new HttpMediaClient(builder.build(), INTERNAL_TOKEN);
+		restClient = builder.build();
+		mediaClient = new HttpMediaClient(restClient, BASE_URL, loadBalancer, INTERNAL_TOKEN);
 	}
 
 	@Test
@@ -114,7 +119,7 @@ class HttpMediaClientTest {
 	@Test
 	void 미디어_서비스에_연결하지_못하면_응답하지_않은_것으로_본다() {
 		// 1번 포트는 열려 있지 않아 연결이 바로 거절된다.
-		HttpMediaClient unreachable = new HttpMediaClient("http://localhost:1", INTERNAL_TOKEN);
+		HttpMediaClient unreachable = new HttpMediaClient("http://localhost:1", loadBalancer, INTERNAL_TOKEN);
 
 		assertUnavailable(() -> unreachable.checkAttachability(USER_UUID, List.of(FIRST)));
 	}
