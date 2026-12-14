@@ -31,6 +31,7 @@ public interface TemplePostControllerDocs {
 			+ "OPERATOR(그 사찰 noticeManage)와 ADMIN만 쓸 수 있고 USER는 403, Member가 응답하지 않으면 503이다. "
 			+ "탭이 없거나 삭제됐으면 404, 꺼진 탭이면 409다. 상세·수정·삭제는 /api/v1/posts/{postUuid}를 쓴다. "
 			+ "(COM-PST-03, COM-BRD-03, COM-BRD-34)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공")
 	ResponseEntity<ApiResponse<CreatePostResponse>> create(
 		UUID templeUuid,
 		String boardCode,
