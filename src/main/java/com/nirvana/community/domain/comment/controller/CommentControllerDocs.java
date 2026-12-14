@@ -30,6 +30,7 @@ public interface CommentControllerDocs {
 		summary = "댓글·답글 작성",
 		description = "로그인한 요청자가 댓글이 켜진 게시판의 공개 글에 쓴다. parentCommentUuid를 주면 그 댓글의 답글이 되고, 깊이 2인 댓글에는 답글을 달 수 없다. "
 			+ "(COM-CMT-01, COM-CMT-02)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공")
 	ResponseEntity<ApiResponse<CreateCommentResponse>> create(
 		UUID postUuid,
 		@Parameter(hidden = true) CurrentAccount account,
@@ -55,6 +56,7 @@ public interface CommentControllerDocs {
 	@Operation(
 		summary = "댓글 삭제",
 		description = "작성자 본인과 ADMIN만 삭제한다. 삭제 표시만 하며 다시 요청해도 204다. (COM-CMT-05)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "성공, 응답 본문 없음")
 	ResponseEntity<Void> delete(
 		UUID commentUuid,
 		@Parameter(hidden = true) CurrentAccount account);

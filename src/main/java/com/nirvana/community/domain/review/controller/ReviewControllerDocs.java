@@ -36,6 +36,7 @@ public interface ReviewControllerDocs {
 			+ "작성권이 없거나 남의 예약이면 403 REVIEW_NOT_ELIGIBLE, 이미 후기를 쓴 예약이면(삭제한 후기 포함) 409 REVIEW_ALREADY_WRITTEN이다. "
 			+ "사찰·프로그램은 예약 정보에서 복사하고 작성 즉시 공개한다. 제목·본문·대표 이미지 규칙은 게시글 작성과 같다. "
 			+ "(COM-REV-01, COM-REV-02, COM-REV-03, COM-REV-05, COM-REV-09, COM-REV-10)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공")
 	ResponseEntity<ApiResponse<CreateReviewResponse>> create(
 		@Parameter(hidden = true) CurrentAccount account,
 		CreateReviewRequest request);
@@ -82,6 +83,7 @@ public interface ReviewControllerDocs {
 		summary = "후기 삭제",
 		description = "작성자 본인과 ADMIN만 삭제한다(로그인하지 않으면 401, 남의 후기 403, 후기가 아닌 글 404). "
 			+ "삭제 표시만 하며 다시 요청해도 204다. 삭제한 후기의 예약으로는 다시 쓸 수 없다. (COM-REV-05)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "성공, 응답 본문 없음")
 	ResponseEntity<Void> delete(
 		UUID postUuid,
 		@Parameter(hidden = true) CurrentAccount account);

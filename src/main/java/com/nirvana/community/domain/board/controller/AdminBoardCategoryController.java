@@ -57,6 +57,7 @@ public class AdminBoardCategoryController {
 		summary = "카테고리 등록",
 		description = "게시판에 카테고리를 등록한다. 성공하면 201, 응답의 postCount는 0. "
 			+ "같은 게시판에 같은 이름이 있으면 409, 게시판이 없으면 404. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401. (COM-BRD-21)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공")
 	@PostMapping("/boards/{boardCode}/categories")
 	public ResponseEntity<ApiResponse<AdminBoardCategoryResponse>> create(
 		@PathVariable String boardCode,
@@ -84,6 +85,7 @@ public class AdminBoardCategoryController {
 		summary = "카테고리 보관",
 		description = "카테고리를 삭제하지 않고 보관한다(active = false). 이미 보관된 것이어도 결과는 같다. "
 			+ "성공하면 204, 카테고리가 없으면 404. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401. (COM-BRD-22)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "성공, 응답 본문 없음")
 	@PostMapping("/categories/{categoryUuid}/archive")
 	public ResponseEntity<Void> archive(
 		@PathVariable UUID categoryUuid,
@@ -97,6 +99,7 @@ public class AdminBoardCategoryController {
 		summary = "카테고리 복원",
 		description = "보관한 카테고리를 다시 사용 중으로 바꾼다(active = true). 이미 사용 중이어도 결과는 같다. "
 			+ "성공하면 204, 카테고리가 없으면 404. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401. (COM-BRD-33)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "성공, 응답 본문 없음")
 	@PostMapping("/categories/{categoryUuid}/restore")
 	public ResponseEntity<Void> restore(
 		@PathVariable UUID categoryUuid,
