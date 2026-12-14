@@ -40,6 +40,7 @@ public interface PostControllerDocs {
 			+ "카테고리를 쓰는 게시판은 categoryUuid가 필수다. "
 			+ "thumbnailMediaUuid(대표 이미지)는 본문 이미지 중 하나만 고를 수 있고 아니면 400이다. "
 			+ "(COM-PST-01, COM-PST-02, COM-PST-04, COM-PST-05, COM-PST-30, COM-PST-32)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공")
 	ResponseEntity<ApiResponse<CreatePostResponse>> create(
 		String boardCode,
 		@Parameter(hidden = true) CurrentAccount account,
@@ -108,6 +109,7 @@ public interface PostControllerDocs {
 		description = "작성자 본인과 ADMIN만 삭제한다. 삭제 표시만 하며 다시 요청해도 204다. "
 			+ "사찰 글은 작성자가 아니어도 그 사찰 noticeManage(OPERATOR) 또는 ADMIN이면 삭제한다(없으면 403, Member 장애 503). "
 			+ "(COM-PST-09, COM-PST-15, COM-BRD-03)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "성공, 응답 본문 없음")
 	ResponseEntity<Void> delete(
 		UUID postUuid,
 		@Parameter(hidden = true) CurrentAccount account);

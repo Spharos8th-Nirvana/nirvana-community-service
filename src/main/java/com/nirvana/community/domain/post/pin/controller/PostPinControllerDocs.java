@@ -32,6 +32,7 @@ public interface PostPinControllerDocs {
 	@Operation(
 		summary = "게시글 상단 고정 해제",
 		description = "ADMIN만 호출한다. 이미 풀려 있어도 204다. 없는 글은 404, ADMIN이 아니면 403, 인증 헤더가 없거나 틀리면 401. (COM-PST-43)")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "성공, 응답 본문 없음")
 	ResponseEntity<Void> unpin(
 		UUID postUuid,
 		@Parameter(hidden = true) CurrentAccount account);
