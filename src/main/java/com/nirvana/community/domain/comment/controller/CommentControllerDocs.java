@@ -37,7 +37,8 @@ public interface CommentControllerDocs {
 
 	@Operation(
 		summary = "댓글 목록 조회",
-		description = "글을 볼 수 있으면 로그인 없이 호출할 수 있다. 원댓글 기준으로 작성순 페이지를 나누고(sort 무시) 답글은 replies에 담으며, "
+		description = "글을 볼 수 있으면 로그인 없이 호출할 수 있다. 원댓글 기준으로 페이지를 나누고(sort 무시) "
+			+ "로그인하면 내가 쓴 원댓글을 맨 위에, 나머지는 작성순으로 준다. 답글은 작성순으로 replies에 담으며, "
 			+ "삭제·숨김 댓글은 남는 답글이 있을 때만 content 없이 자리만 나온다. (COM-CMT-03, COM-CMT-06, COM-CMT-09)")
 	ApiResponse<PageResponse<CommentResponse>> list(
 		UUID postUuid,
