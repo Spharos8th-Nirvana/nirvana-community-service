@@ -41,6 +41,7 @@ public class AdminBoardTypeController {
 	@Operation(summary = "게시판 종류 등록 (COM-BRD-11)",
 		description = "게시판 종류를 이름, 기능 스위치, 상단 고정 최대 개수(0~10, COM-BRD-14)와 함께 등록한다. code는 중복될 수 없고 등록 후 바꿀 수 없다. "
 			+ "새 게시판에는 권한 행이 없어 canRead, canWrite가 false다. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공")
 	@PostMapping
 	public ResponseEntity<ApiResponse<BoardTypeResponse>> create(
 		@Parameter(hidden = true) @LoginAccount CurrentAccount account,
@@ -63,6 +64,7 @@ public class AdminBoardTypeController {
 
 	@Operation(summary = "게시판 종류 비활성화 (COM-BRD-12)",
 		description = "게시판 종류를 삭제하지 않고 끈다. 비활성 게시판은 목록에서 빠진다. 성공하면 204. ADMIN만 호출 가능, 아니면 403. 인증 헤더가 없거나 틀리면 401.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "성공, 응답 본문 없음")
 	@PostMapping("/{boardCode}/deactivate")
 	public ResponseEntity<Void> deactivate(
 		@PathVariable String boardCode,
